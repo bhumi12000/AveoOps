@@ -328,8 +328,8 @@ The project is feasible in 12 days if scope stays at the MVP and the Phase 0 spi
 
 ### Questions to answer in Phase 0
 
-- [ ] Does the development site include Jira Service Management with Assets?
-- [ ] Is Rovo enabled, and can a Forge agent be invoked there?
+- [x] Does the development site include Jira Service Management with Assets? Yes (confirmed live 2026-12-10)
+- [x] Is Rovo enabled, and can a Forge agent be invoked there? Yes: Ramp Controller called its Forge action
 - [x] Minimum scheduled trigger interval: five minutes (Forge CLI 16.1.0 manifest schema). Forge Realtime still not checked
 - [x] UI and language decision: Custom UI for the Turnaround Control page, vanilla JavaScript (recorded in `AGENTS.md`)
 - Live platform results: see [PHASE0_READINESS.md](PHASE0_READINESS.md)

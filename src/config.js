@@ -16,8 +16,14 @@ export const REQUIRED_WORK_ITEM_TYPES = ['Turnaround', 'Turnaround Task', 'Delay
 /** Issue link type used to model "task A must finish before task B starts". */
 export const DEPENDENCY_LINK_TYPE = 'Blocks';
 
-/** Name of the Assets object schema created by hand in Phase 0. */
+/**
+ * The Assets object schema created by hand in Phase 0, identified two ways.
+ * The schema list API returns a display name (`displayName`) and a key
+ * (`objectSchemaKey`; on some sites the `name` field also holds the key), and
+ * either may be what an admin typed. Matching is case-insensitive.
+ */
 export const ASSETS_SCHEMA_NAME = 'AveoOps Airport';
+export const ASSETS_SCHEMA_KEY = 'aveoops_airport';
 
 /** Assets object type that holds aircraft records (queried with AQL). */
 export const AIRCRAFT_OBJECT_TYPE = 'Aircraft';

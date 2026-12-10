@@ -2,18 +2,19 @@ modules:
   # Turnaround Control page (Custom UI). In Phase 0 it shows the Platform Readiness checks.
   jira:globalPage:
     - key: aveoops-global-page
-      resource: turnaround-control
+      # "<resource key>/<entry name>": the resource below names its HTML file under entry "entry".
+      # Without "/entry", Forge looks for index.html instead and the linter fails.
+      resource: turnaround-control/entry
       resolver:
         function: readiness-resolver
       title: AveoOps
 
   # Async events: the readiness page pushes an event, this consumer handles it with no user present.
+  # @forge/events v2+ uses `function:` here; the old `resolver:` form is v1 only.
   consumer:
     - key: readiness-consumer
       queue: aveoops-readiness
-      resolver:
-        function: queue-consumer
-        method: readiness-event
+      function: queue-consumer
 
   # Product trigger: fires when any Jira work item is updated. ignoreSelf skips the app's own edits.
   trigger:

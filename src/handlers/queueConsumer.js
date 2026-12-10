@@ -5,25 +5,24 @@
  * queue declared in manifest.yml. There is no user here, so only asApp() calls
  * are possible. That makes it the perfect place to answer an important Phase 0
  * question: can background work (triggers, scheduled jobs) read Assets?
+ *
+ * With @forge/events v2 and later, a consumer is a plain async function wired up
+ * with `consumer.function` in manifest.yml. (The older `consumer.resolver` form
+ * with @forge/resolver belongs to @forge/events v1; mixing the two makes the
+ * queue reject pushes with "400 Bad Request".)
+ *
+ * @param {object} event - the pushed event: `event.body` is the object passed to
+ *   `queue.push({ body })`, and `event.jobId` identifies the push.
  */
-import Resolver from '@forge/resolver';
 import { runAssetsCheck } from '../checks/assetsCheck';
 import { recordMarker } from '../lib/markers';
 
-const resolver = new Resolver();
-
-/**
- * `readiness-event` must match `consumer.resolver.method` in manifest.yml.
- * `payload` is the `body` that was pushed in enqueueReadinessEvent.
- */
-resolver.define('readiness-event', async ({ payload, context }) => {
+export async function handler(event) {
   const assetsAsApp = await runAssetsCheck(['app']);
 
   await recordMarker('queueConsumer', {
-    jobId: context?.jobId ?? null,
-    requestedAt: payload?.requestedAt ?? null,
+    jobId: event?.jobId ?? null,
+    requestedAt: event?.body?.requestedAt ?? null,
     assetsAsApp,
   });
-});
-
-export const handler = resolver.getDefinitions();
+}

@@ -20,8 +20,10 @@ export async function runStorageCheck() {
     await kvs.delete(PROBE_KEY);
     const afterDelete = await kvs.get(PROBE_KEY);
 
-    // Values are JSON, so compare the serialised forms.
-    const roundTripOk = JSON.stringify(readBack) === JSON.stringify(probe);
+    // Compare field by field: KVS does not preserve the key order of stored
+    // objects, so comparing JSON.stringify() output would report false mismatches.
+    const roundTripOk =
+      readBack?.writtenAt === probe.writtenAt && readBack?.random === probe.random;
     const deleteOk = afterDelete === undefined;
 
     return [
@@ -31,7 +33,8 @@ export async function runStorageCheck() {
         ok: roundTripOk && deleteOk,
         status: null,
         durationMs: Date.now() - startedAt,
-        excerpt: `read back matches: ${roundTripOk}; deleted: ${deleteOk}`,
+        // Include the actual values so a mismatch can be diagnosed from the page.
+        excerpt: JSON.stringify({ roundTripOk, deleteOk, written: probe, readBack, afterDelete: afterDelete ?? 'undefined' }),
         finding: roundTripOk && deleteOk ? 'Forge storage works' : 'Storage round trip did not match',
       },
     ];

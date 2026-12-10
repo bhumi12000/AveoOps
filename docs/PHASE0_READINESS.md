@@ -1,6 +1,6 @@
 # AveoOps Phase 0: Foundations and feasibility
 
-As of 2026-12-10 · Status: **code ready, live tests pending** (the Forge CLI is not logged in on this machine, so nothing has been deployed yet)
+As of 2026-12-10 · Status: **complete. All live checks pass on `development` (one-atlas-mmmb.atlassian.net); Phase 1 can start** (see section 8)
 
 Phase 0 has one job: prove on the real Jira site that every platform piece AveoOps depends on works, before Phase 1 builds on it. This document records the project fixes, what the documentation and CLI confirm, the manual site setup, how to run the live checks, and the gate for Phase 1.
 
@@ -15,6 +15,7 @@ Phase 0 has one job: prove on the real Jira site that every platform piece AveoO
 | Build output in git | `static/*/build` was committed | Untracked and added to `.gitignore`; build with `npm run build:ui` |
 | Backend SDKs | Only `@forge/resolver` installed | Added `@forge/api` 8.6.0, `@forge/kvs` 2.1.4, `@forge/events` 3.0.12 |
 | Scopes | None declared | Added the 6 scopes listed in section 3 |
+| Resource reference | After the rename, the global page pointed at `turnaround-control` instead of `turnaround-control/entry`, so `forge lint` looked for a missing `index.html` | Fixed to `turnaround-control/entry` (named entry point, as in the original scaffold) |
 | Root `package.json` | No name or scripts | Added name and `build:ui` / `install:ui` scripts |
 | Forge CLI | 16.1.0 installed, **not logged in** | Blocks lint, deploy and install; see section 5 |
 | Local Node | v22.23.4; app runtime is `nodejs24.x` | No change needed: the runtime is Atlassian's. Local Node only runs the CLI and Vite |
@@ -29,7 +30,7 @@ From the Forge CLI 16.1.0 manifest schema and the installed SDK type definitions
 | --- | --- |
 | Shortest scheduled trigger interval | `fiveMinute` (allowed: fiveMinute, hour, day, week) |
 | Rovo action declaration | `actionVerb` (GET, CREATE, UPDATE, DELETE, TRIGGER) with up to 10 `inputs`, or the newer `actionType` for standard Atlassian action types |
-| Queue API | `new Queue({ key }).push({ body, delayInSeconds?, concurrency? })` returns `{ jobId }`; consumer declared with `consumer.resolver.{function, method}` |
+| Queue API | `new Queue({ key }).push({ body, delayInSeconds?, concurrency? })` returns `{ jobId }`. With `@forge/events` v2+, the consumer is declared with `consumer.function` and is a plain `async (event) => {}` that reads `event.body`. The `consumer.resolver` form is v1 only; using it with v3 made every push fail with an unexplained "400 Bad Request" (found in the first live run) |
 | Product trigger filtering | `filter.ignoreSelf` skips events caused by the app; `filter.expression` is available |
 | Storage API | `@forge/kvs`: get, set, delete, batchGet, batchSet, query, transactions, secrets, custom entities |
 
@@ -66,6 +67,20 @@ Scopes (minimum for these checks): `read:jira-work`, `read:jira-user`, `storage:
 5. **Create the Assets schema** named `AveoOps Airport` with object type `Aircraft` (attributes: Registration, Aircraft Type, Operator). Add 2 or 3 sample aircraft, e.g. VT-ABC.
 6. **Grant the app an Assets role** (needed for any call as the app): Assets → Schemas → AveoOps Airport → Schema configuration → Roles → in the **Users** row, field **Apps**, find AveoOps, press Enter. This is possible only after the app is installed.
 
+## Target environment verification (2026-12-10)
+
+| Check | Result |
+| --- | --- |
+| Forge account | Bhumi Sahani (`712020:37a2501b-…`), verified with `forge whoami` |
+| App environments | development, staging, production; all last deployed 2026-12-10 05:28 UTC (initial scaffold) |
+| Existing installations | None (`forge install list`) |
+| Target | `development` environment on `one-atlas-mmmb.atlassian.net`, Jira |
+| Site purpose | Development site: it already hosts the user's other Dev-environment apps and has no spaces yet |
+| Deploy | `forge deploy -e development` succeeded (lint clean, version 2.0.0, eligible for Runs on Atlassian) |
+| Install | First attempt failed because the site name was mistyped (`one-atlassian-mmbb`, which returns 404). Installed on `one-atlas-mmmb.atlassian.net`; the readiness page renders in Jira with the correct site and environment |
+
+Forge CLI commands are run by the user in PowerShell: Claude's sandboxed shells cannot read the CLI's credential file (`%LOCALAPPDATA%\Atlassian\Forge\credentials.json`), and in Git Bash `whoami.exe` resolves to Git's GNU whoami, which breaks the CLI's credential check.
+
 ## 5. How to run the live test
 
 1. Log in to the Forge CLI (you, in a terminal): `forge login` with your Atlassian email and an [API token](https://id.atlassian.com/manage-profile/security/api-tokens).
@@ -79,22 +94,28 @@ Scopes (minimum for these checks): `read:jira-work`, `read:jira-user`, `storage:
 
 | Integration | Expected | Result on site |
 | --- | --- | --- |
-| Jira REST as user | Pass | Pending live test |
-| TURN project and work item types | Pass after setup steps 2 and 3 | Pending live test |
-| Assets workspace lookup | Pass if JSM Assets is enabled | Pending live test |
-| Assets AQL as user | Unknown: community reports conflict | Pending live test |
-| Assets AQL as app, with a user present | Fail before the role grant, pass after | Pending live test |
-| Assets AQL as app, no user (queue consumer) | Pass after the role grant, if the docs are right | Pending live test |
-| Forge storage | Pass | Pending live test |
-| Async events delivery | Pass; delay of a few seconds | Pending live test |
-| Product trigger delivery and delay | Pass; delay of a few seconds | Pending live test |
-| Scheduled trigger | Runs every ~300 s | Pending live test |
-| Rovo agent calls Forge action | Pass if Rovo is enabled | Pending live test |
+| Jira REST as user | Pass | **Pass** (200, signed in as Bhumi Sahani) |
+| `Blocks` link type | Pass | **Pass** ("blocks" / "is blocked by") |
+| TURN project and work item types | Pass after setup steps 2 and 3 | **Pass** after setup (user-reported, 2026-12-10: Jira 4/4) |
+| Jira permissions in TURN | Pass | **Pass** (user-reported) |
+| Assets workspace lookup | Pass if JSM Assets is enabled | **Pass** as user and as app (workspace `0d4cc6b5-…`) |
+| Assets schema list | Pass | **Pass** (200) as user and app. The schema exists (`aveoops_airport` / "AveoOps Airport"), but the check first missed it because it compared only the `name` field, exactly, with the display name. It now matches `displayName`, `objectSchemaKey` or `name` against either identifier, case-insensitively. **Pass** after the fix (user-reported: Assets 6/6) |
+| Assets AQL as user | Unknown: community reports conflict | **Pass** (200; 3 aircraft: VT-ABC, VT-PQR, VT-XYZ) |
+| Assets AQL as app, with a user present | Fail before the role grant, pass after | **Pass before any role grant** (200). The app already sees every schema on this site |
+| Assets AQL as app, no user (queue consumer) | Pass after the role grant, if the docs are right | **Pass before any role grant** (200) |
+| Forge storage | Pass | Works (value read back, delete confirmed). The check first reported a false failure because KVS does not keep object key order. **Pass** after the fix (user-reported) |
+| Async events delivery | Pass; delay of a few seconds | **Pass**: consumer ran 4.3 s, then 2.9 s, after the push (after the consumer manifest fix) |
+| Assets from the queue consumer (app, no user) | Pass | **Pass**: workspace, schema "AveoOps Airport" (key `AVEO`, `name` `aveoops_airport`, id 16, 3 objects), AQL 3 aircraft |
+| Product trigger delivery and delay | Pass; delay of a few seconds | **Pass**: `avi:jira:updated:issue` for TURN-1, delivered 1.7 s after the edit |
+| Scheduled trigger | Runs every ~300 s | **Pass**: 31 runs, 299–300 s apart |
+| Rovo agent calls Forge action | Pass if Rovo is enabled | **Pass**: Ramp Controller called `check-readiness` with the user's question and account ID |
+
+**Assets role note:** the documented role grant was not needed on this site. A likely explanation, not verified, is that the site's schemas give broad access, for example through a role that includes all Atlassian accounts or apps. Do not assume this on a judge's site: keep setup step 6 in the install guide.
 
 ## 7. Known limitations
 
 - Assets schemas, object types and attributes cannot be created by the app (ECO-1808); setup is manual and must be documented for judges.
-- Assets calls as the app need a manual role grant per schema, which also has to be in the judges' setup guide.
+- Atlassian documents that Assets calls as the app need a manual role grant per schema. This site worked without one, but other sites may not, so the grant stays in the judges' setup guide.
 - AQL paging values are sent in the request body; query-string paging is reported to stop at 25 results.
 - The scheduled trigger cannot run more often than every 5 minutes, so "task not started on time" checks will lag by up to 5 minutes. The live map computes lateness from the clock in the browser instead.
 - Rovo action runtime is capped at 55 seconds ([invocation limits](https://developer.atlassian.com/platform/forge/limits-invocation/)); actions must read stored forecasts, not recompute large data sets.
@@ -104,9 +125,18 @@ Scopes (minimum for these checks): `read:jira-work`, `read:jira-user`, `storage:
 
 Phase 1 can start when:
 
-- [ ] Jira checks all pass (project, types, link type, permissions).
-- [ ] Forge storage passes.
-- [ ] Assets workspace and AQL pass as the user. If they fail, switch to the Forge storage aircraft registry fallback.
-- [ ] We know whether Assets works as the app with no user. This decides whether triggers may read Assets or must use data copied onto the turnaround.
-- [ ] Queue consumer and product trigger both deliver.
-- [ ] The Rovo agent reaches the action. If Rovo is unavailable, Phase 4 changes, but Phase 1 can still start.
+- [x] Jira checks all pass (project, types, link type, permissions).
+- [x] Forge storage passes.
+- [x] Assets workspace and AQL pass as the user. If they fail, switch to the Forge storage aircraft registry fallback.
+- [x] We know whether Assets works as the app with no user. **It does**, so triggers and queue consumers may read Assets directly.
+- [x] Queue consumer and product trigger both deliver.
+- [x] The Rovo agent reaches the action. If Rovo is unavailable, Phase 4 changes, but Phase 1 can still start.
+
+**Gate decision (2026-12-10): Phase 1 can start.** Every integration AveoOps depends on works on the development site, with no fallbacks needed.
+
+Carry into Phase 1:
+- Background functions (triggers, queue consumers, Rovo actions) may read Assets directly as the app.
+- Identify the schema by `displayName`, `objectSchemaKey` or `name`, case-insensitively, never by one exact field (see `src/checks/assetsCheck.js`).
+- Queue consumers use the `@forge/events` v2+ form: `consumer.function` and a plain `async (event)` handler.
+- KVS does not keep object key order; compare stored objects field by field.
+- Keep the Assets role grant (setup step 6) in the judges' install guide, even though this site did not need it.
