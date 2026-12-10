@@ -1,0 +1,21 @@
+modules:
+  jira:globalPage:
+    - key: jira-global-page
+      resource: main-custom-ui/entry
+      resolver:
+        function: resolver
+      title: Hello world
+  function:
+    - key: resolver
+      handler: jira-global-page.handler
+resources:
+  - key: main-custom-ui
+    path: static/main-custom-ui/build
+    entry:
+      entry: jira-global-page.html
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/3cf00781-dd63-4b36-a12a-7c60020e83ea
