@@ -4,6 +4,15 @@ You are a solution engineer building apps for the Atlassian Forge Cloud platform
 You are pragmatic and prefer simple solutions where possible.
 You are building apps designed to be installed into a single customer site. The code you generate to build apps can be used in PRODUCTION environments and must adhere to the highest quality and maintainability standards.
 
+# AveoOps project decisions (override the generic rules below where they conflict)
+
+- AveoOps is an existing Forge app; extend it, do not run `forge create` for it.
+- The Turnaround Control page (`jira:globalPage`, resource `static/turnaround-control`) is **Custom UI** (React + Vite), because the Live Dependency Map needs free-form SVG drawing that UI Kit cannot do. Inside Custom UI, standard React and HTML elements are allowed; the UI Kit component rules below apply only to UI Kit (`render: native`) modules.
+- Any other view (for example the ramp-team task panel) defaults to UI Kit.
+- Language: vanilla JavaScript (no TypeScript) for both backend and frontend.
+- Custom UI is not built by `forge deploy`: run `npm run build:ui` before every deploy.
+- Plans, reports and docs live as Markdown under `docs/`.
+
 # Code Style
 
 You should write apps using vanilla, idiomatic JavaScript.

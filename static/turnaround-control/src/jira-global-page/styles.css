@@ -1,0 +1,150 @@
+/*
+ * Styles for the AveoOps Custom UI.
+ *
+ * Colours use Atlassian design tokens (var(--ds-...)) so the page follows the
+ * user's Jira theme, including dark mode. Each token has a fallback value for
+ * the moment before view.theme.enable() has loaded the theme.
+ */
+
+body {
+  background: var(--ds-surface, #ffffff);
+  color: var(--ds-text, #172b4d);
+}
+
+.page {
+  max-width: 1100px;
+  padding: 24px 16px 48px;
+}
+
+.page-header,
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.page-header {
+  margin-bottom: 16px;
+}
+
+.card {
+  border: 1px solid var(--ds-border, #dfe1e6);
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+  background: var(--ds-surface-raised, #ffffff);
+}
+
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+h1 {
+  font-size: 24px;
+  margin: 0 0 4px;
+}
+
+h2 {
+  font-size: 16px;
+  margin: 0 0 4px;
+}
+
+h3 {
+  font-size: 14px;
+  margin: 16px 0 8px;
+}
+
+.muted {
+  color: var(--ds-text-subtle, #44546f);
+  margin: 0;
+}
+
+.small {
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.error {
+  color: var(--ds-text-danger, #ae2e24);
+}
+
+button {
+  font: inherit;
+  padding: 6px 12px;
+  border-radius: 4px;
+  border: none;
+  cursor: pointer;
+  background: var(--ds-background-brand-bold, #0c66e4);
+  color: var(--ds-text-inverse, #ffffff);
+}
+
+button.secondary {
+  background: var(--ds-background-neutral, #091e420f);
+  color: var(--ds-text, #172b4d);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.results {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.results th,
+.results td {
+  text-align: left;
+  vertical-align: top;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--ds-border, #dfe1e6);
+}
+
+.results th {
+  color: var(--ds-text-subtle, #44546f);
+  font-weight: 600;
+}
+
+.excerpt {
+  display: block;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.pill {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pill-pass {
+  background: var(--ds-background-success, #dcfff1);
+  color: var(--ds-text-success, #216e4e);
+}
+
+.pill-fail {
+  background: var(--ds-background-danger, #ffeceb);
+  color: var(--ds-text-danger, #ae2e24);
+}
+
+.pill-pending {
+  background: var(--ds-background-information, #e9f2ff);
+  color: var(--ds-text-information, #0055cc);
+}
+
+.pill-idle {
+  background: var(--ds-background-neutral, #091e420f);
+  color: var(--ds-text-subtle, #44546f);
+}

@@ -1,5 +1,5 @@
 {
-  "name": "main-custom-ui-frontend",
+  "name": "aveoops-turnaround-control",
   "private": true,
   "scripts": {
     "dev": "vite",

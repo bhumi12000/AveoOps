@@ -1,6 +1,15 @@
 {
-  "dependencies": {
-    "@forge/resolver": "^2.0.0"
+  "name": "aveoops",
+  "private": true,
+  "description": "AveoOps: aircraft turnaround coordination on Atlassian Forge",
+  "scripts": {
+    "build:ui": "npm --prefix static/turnaround-control run build",
+    "install:ui": "npm --prefix static/turnaround-control install"
   },
-  "devDependencies": {}
+  "dependencies": {
+    "@forge/api": "^8.6.0",
+    "@forge/events": "^3.0.12",
+    "@forge/kvs": "^2.1.4",
+    "@forge/resolver": "^2.0.0"
+  }
 }
