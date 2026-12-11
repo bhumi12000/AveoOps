@@ -34,8 +34,26 @@ export const MEMBERSHIP_LINK_TYPE = 'Relates';
  */
 export const PROPERTY_KEYS = {
   turnaround: 'aveoops-turnaround',
+  // The baseline plan of a task, written once at creation and never changed.
   task: 'aveoops-task',
+  // Phase 2: what really happened (recorded start and finish, delay reports,
+  // out-of-sequence overrides, an action log). Written only by task actions.
+  taskOps: 'aveoops-task-ops',
 };
+
+/**
+ * Comment (entity) property put on every delay comment AveoOps adds, holding
+ * the request id, so a retried "Report delay" can find its comment and never
+ * posts a second one.
+ */
+export const DELAY_COMMENT_PROPERTY_KEY = 'aveoops-delay';
+
+/**
+ * Forge KVS key prefix of each turnaround's change token. Every task action
+ * writes a new token; open pages poll it (cheap, no Jira call) and reload the
+ * turnaround from Jira only when it changes.
+ */
+export const REVISION_KEY_PREFIX = 'rev:';
 
 /** Version of the data stored in the properties above, for future migrations. */
 export const DATA_MODEL_VERSION = 1;

@@ -413,3 +413,474 @@ button.link-button:hover:not(:disabled) {
   cursor: help;
   border-bottom: 1px dotted currentColor;
 }
+
+/* ---- Phase 2: live status ------------------------------------------------- */
+
+.live-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ds-icon-success, #22a06b);
+}
+
+.text-danger {
+  color: var(--ds-text-danger, #ae2e24);
+}
+
+.text-success {
+  color: var(--ds-text-success, #216e4e);
+}
+
+.notice-warn {
+  background: var(--ds-background-warning, #fff7d6);
+  border-color: var(--ds-border-warning, #e56910);
+}
+
+.results tr.row-selected td {
+  background: var(--ds-background-selected, #e9f2ff);
+}
+
+/* ---- Phase 2: Live Dependency Map ------------------------------------------ */
+/* Each task state sets --bar once; bars, label dots and legend swatches all use
+   it, so the five colours are defined in one place. */
+
+.map-bar-done {
+  --bar: var(--ds-background-success-bold, #1f845a);
+}
+
+.map-bar-running {
+  --bar: var(--ds-background-information-bold, #0c66e4);
+}
+
+.map-bar-pending {
+  --bar: var(--ds-background-neutral-bold, #44546f);
+}
+
+.map-bar-late {
+  --bar: var(--ds-background-danger-bold, #c9372c);
+}
+
+.map-bar-overrun {
+  --bar: var(--ds-background-accent-orange-bolder, #c25100);
+}
+
+.map-card-sim {
+  border-style: dashed;
+  border-color: var(--ds-border-discovery, #8270db);
+}
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  list-style: none;
+  margin: 8px 0 12px;
+  padding: 0;
+  font-size: 12px;
+  color: var(--ds-text-subtle, #44546f);
+}
+
+.map-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--bar);
+}
+
+.legend-forecast {
+  background: var(--ds-background-neutral-bold, #44546f);
+  opacity: 0.45;
+  outline: 1px dashed var(--ds-border-bold, #758195);
+}
+
+.legend-ghost {
+  background: transparent;
+  border: 1px solid var(--ds-border-bold, #758195);
+}
+
+.legend-line {
+  display: inline-block;
+  width: 16px;
+  height: 0;
+  border-top: 2px solid;
+}
+
+.legend-critical {
+  border-top-width: 3px;
+  border-color: var(--ds-border-danger, #e2483d);
+}
+
+.legend-now {
+  border-color: var(--ds-border-brand, #0c66e4);
+}
+
+.legend-scheduled {
+  border-color: var(--ds-border-bold, #758195);
+  border-top-style: dashed;
+}
+
+.legend-predicted {
+  border-color: var(--ds-border-danger, #e2483d);
+}
+
+/* The frame holds the scrolling plot and the pinned label column on top of it. */
+.map-frame {
+  position: relative;
+  width: 100%;
+  min-height: 60px;
+}
+
+.map-scroll {
+  overflow-x: hidden;
+}
+
+.map-scroll-active {
+  overflow-x: auto;
+}
+
+.map-svg,
+.map-labels {
+  display: block;
+  font-size: 11px;
+}
+
+.map-labels {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.map-labels-bg {
+  fill: var(--ds-surface-raised, #ffffff);
+}
+
+.map-label {
+  cursor: pointer;
+}
+
+.map-label text {
+  fill: var(--ds-text, #172b4d);
+}
+
+.map-label-code {
+  font-weight: 600;
+}
+
+.map-label-name {
+  fill: var(--ds-text-subtle, #44546f);
+}
+
+.map-label-selected text,
+.map-label-selected .map-label-name {
+  fill: var(--ds-text-selected, #0c66e4);
+  font-weight: 600;
+}
+
+.map-label-dot {
+  fill: var(--bar);
+}
+
+.map-row {
+  fill: transparent;
+}
+
+.map-row:nth-of-type(even) {
+  fill: var(--ds-background-neutral-subtle-hovered, rgba(9, 30, 66, 0.03));
+}
+
+.map-row-selected,
+.map-row-selected:nth-of-type(even) {
+  fill: var(--ds-background-selected, #e9f2ff);
+}
+
+.map-grid {
+  stroke: var(--ds-border, #dfe1e6);
+  stroke-width: 1;
+}
+
+.map-tick {
+  fill: var(--ds-text-subtlest, #626f86);
+  font-size: 11px;
+}
+
+.map-edge {
+  fill: none;
+  stroke: var(--ds-border-bold, #8590a2);
+  stroke-width: 1;
+  opacity: 0.6;
+}
+
+.map-edge-driving {
+  stroke: var(--ds-text-subtle, #44546f);
+  stroke-width: 1.5;
+  opacity: 0.9;
+}
+
+.map-edge-critical {
+  stroke: var(--ds-border-danger, #e2483d);
+  stroke-width: 2;
+  opacity: 1;
+}
+
+.map-edge-related {
+  stroke-width: 2.5;
+  opacity: 1;
+}
+
+.map-arrow path {
+  fill: var(--ds-border-bold, #8590a2);
+}
+
+.map-arrow-driving path {
+  fill: var(--ds-text-subtle, #44546f);
+}
+
+.map-arrow-critical path {
+  fill: var(--ds-border-danger, #e2483d);
+}
+
+.map-task {
+  cursor: pointer;
+  outline: none;
+}
+
+.map-hit {
+  fill: transparent;
+}
+
+.map-ghost {
+  fill: none;
+  stroke: var(--ds-border-bold, #758195);
+  stroke-width: 1;
+  opacity: 0.7;
+}
+
+.map-actual {
+  fill: var(--bar);
+}
+
+/* What has not happened yet is drawn lighter and dashed. */
+.map-forecast {
+  fill: var(--bar);
+  opacity: 0.4;
+}
+
+.map-outline {
+  fill: none;
+  stroke: var(--bar);
+  stroke-width: 1;
+}
+
+.map-task:not(:has(.map-actual)) .map-outline {
+  stroke-dasharray: 4 2;
+}
+
+.map-critical .map-outline {
+  stroke: var(--ds-border-danger, #e2483d);
+  stroke-width: 2;
+}
+
+.map-task:hover .map-outline,
+.map-task:focus-visible .map-outline,
+.map-selected .map-outline {
+  stroke: var(--ds-border-focused, #388bff);
+  stroke-width: 3;
+  stroke-dasharray: none;
+}
+
+.map-delay-badge circle {
+  fill: var(--ds-background-warning-bold, #f5cd47);
+  stroke: var(--ds-surface-raised, #ffffff);
+  stroke-width: 1.5;
+}
+
+.map-delay-badge text {
+  fill: var(--ds-text-warning-inverse, #172b4d);
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.map-band rect {
+  fill: var(--ds-background-danger, #ffeceb);
+  opacity: 0.7;
+}
+
+.map-band text {
+  fill: var(--ds-text-danger, #ae2e24);
+  font-weight: 600;
+}
+
+.map-marker {
+  stroke-width: 2;
+}
+
+.map-marker-onblock {
+  stroke: var(--ds-border-bold, #758195);
+  stroke-dasharray: 2 3;
+}
+
+.map-marker-scheduled {
+  stroke: var(--ds-border-bold, #758195);
+  stroke-dasharray: 6 3;
+}
+
+.map-marker-ok {
+  stroke: var(--ds-border-success, #22a06b);
+}
+
+.map-marker-late {
+  stroke: var(--ds-border-danger, #e2483d);
+}
+
+.map-now line {
+  stroke: var(--ds-border-brand, #0c66e4);
+  stroke-width: 2;
+}
+
+.map-now rect {
+  fill: var(--ds-background-brand-bold, #0c66e4);
+}
+
+.map-now text {
+  fill: var(--ds-text-inverse, #ffffff);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+/* ---- Phase 2: task action drawer ------------------------------------------- */
+
+.drawer {
+  border-color: var(--ds-border-focused, #388bff);
+  border-width: 2px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px 16px;
+  margin: 12px 0;
+}
+
+.facts dt {
+  font-size: 12px;
+  color: var(--ds-text-subtlest, #626f86);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.flag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.action-group,
+.action-group fieldset {
+  border: 1px solid var(--ds-border, #dfe1e6);
+  border-radius: 6px;
+  padding: 12px;
+  margin: 0;
+  min-width: 0;
+}
+
+.action-group fieldset {
+  border: none;
+  padding: 0;
+}
+
+.action-group legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+button.segment {
+  background: var(--ds-background-neutral, rgba(9, 30, 66, 0.06));
+  color: var(--ds-text, #172b4d);
+  border: 1px solid var(--ds-border, #dfe1e6);
+  min-height: 36px;
+  padding: 6px 12px;
+}
+
+button.segment-on {
+  background: var(--ds-background-selected, #e9f2ff);
+  color: var(--ds-text-selected, #0c66e4);
+  border-color: var(--ds-border-selected, #0c66e4);
+  font-weight: 600;
+}
+
+/* Big touch targets for crew on a tablet. */
+button.big {
+  min-height: 44px;
+  min-width: 160px;
+  font-size: 15px;
+}
+
+.field-narrow {
+  max-width: 120px;
+}
+
+.field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--ds-border-input, #8590a2);
+  border-radius: 4px;
+  background: var(--ds-background-input, #ffffff);
+  color: var(--ds-text, #172b4d);
+}
+
+.history {
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.history summary {
+  cursor: pointer;
+  color: var(--ds-text-subtle, #44546f);
+}
+
+.history ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+
+@media (max-width: 640px) {
+  .page-header {
+    flex-direction: column;
+  }
+
+  button.big {
+    width: 100%;
+  }
+}

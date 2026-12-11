@@ -1,6 +1,6 @@
 # AveoOps: Codegeist 2026 project plan
 
-As of 2026-12-10 · Planning stage only
+As of 2026-12-11 · Phase 0 and Phase 1 complete · Phase 2 in live testing (one fix pending redeploy)
 
 ## Summary
 
@@ -234,6 +234,14 @@ Status (11 Dec): **complete.** Deployed to `development` and verified live: TURN
 - **Depends on:** Phase 0.
 
 ### Phase 2: Live Dependency Map and team updates (13 to 16 Dec)
+
+Status (11 Dec): **in live testing on `development`.** M1 to M8 are built: the SVG Live Dependency Map, the task action drawer (Start with backdating, Complete, Report delay), recorded actual times, automatic refresh, and the ramp-team `jira:issueContext` panel. No new Forge scopes are needed. Live test 6 (duplicate delay protection) failed on TURN-25: the same delay submitted twice was recorded twice with two Jira comments. The fix (content-based duplicate detection) is implemented locally with regression tests; all 120 automated tests, the UI build, the bundle check and `forge lint` pass. It is not yet redeployed. Decisions:
+- crews can backdate Start by 2, 5 or 10 min, computed on the server;
+- starting before blockers finish needs confirmation, and the override is recorded;
+- one Jira comment per delay report;
+- the ramp-team panel is `jira:issueContext`.
+
+See [PHASE2_ARCHITECTURE.md](PHASE2_ARCHITECTURE.md) (design) and [PHASE2_LIVE_MAP.md](PHASE2_LIVE_MAP.md) (implementation report).
 
 - **Objective:** the demo centrepiece.
 - **Work:** the map as SVG on a time axis, tasks coloured by state, critical path highlighted, scheduled vs predicted off-block markers, a "now" line; the task panel with Start, Complete and Report delay; polling refresh.

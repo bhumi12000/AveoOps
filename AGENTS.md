@@ -8,10 +8,10 @@ You are building apps designed to be installed into a single customer site. The 
 
 - AveoOps is an existing Forge app; extend it, do not run `forge create` for it.
 - The Turnaround Control page (`jira:globalPage`, resource `static/turnaround-control`) is **Custom UI** (React + Vite), because the Live Dependency Map needs free-form SVG drawing that UI Kit cannot do. Inside Custom UI, standard React and HTML elements are allowed; the UI Kit component rules below apply only to UI Kit (`render: native`) modules.
-- Any other view (for example the ramp-team task panel) defaults to UI Kit.
+- Any other view (for example the ramp-team task panel, `src/frontend/taskContext.jsx`) defaults to UI Kit.
 - Language: vanilla JavaScript (no TypeScript) for both backend and frontend.
 - Custom UI is not built by `forge deploy`: run `npm run build:ui` before every deploy.
-- Run `npm test` (Node's built-in test runner) after changing the schedule engine, templates or data model. Pure modules (`src/engine`, `src/turnaround/model.js`, `template.js`, `turnaroundReader.js`, `src/lib/assetsSchema.js`) use explicit `.js` import extensions so Node can load them in tests; keep them free of Forge imports.
+- Run `npm test` (Node's built-in test runner) after changing the schedule engine, templates or data model. Pure modules (`src/engine`, `src/turnaround/model.js`, `template.js`, `turnaroundReader.js`, `taskOps.js`, `taskActionFlow.js`, `errors.js`, `jiraTime.js`, `src/lib/assetsSchema.js`, and the Custom UI's `lib/mapLayout.js` and `lib/pollingScheduler.js`) use explicit `.js` import extensions so Node can load them in tests; keep them free of Forge imports.
 - Plans, reports and docs live as Markdown under `docs/`.
 
 # Code Style

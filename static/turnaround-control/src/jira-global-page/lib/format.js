@@ -66,6 +66,8 @@ export const FLAG_LABELS = {
   overrunning: 'Overrunning',
   behindPlan: 'Behind plan',
   outOfSequence: 'Started before blockers finished',
+  outOfSequenceConfirmed: 'Started out of sequence (confirmed)',
+  delayReported: 'Delay reported',
 };
 
 /** Short explanations shown when hovering over a flag. */
@@ -74,4 +76,22 @@ export const FLAG_HINTS = {
   overrunning: 'Still running after its planned duration.',
   behindPlan: 'Forecast to finish after its planned finish.',
   outOfSequence: 'Moved on in Jira while a task that blocks it is not Done. The forecast trusts the Jira status.',
+  outOfSequenceConfirmed: 'Someone confirmed starting this task while a task that blocks it was not Done. Kept as a record.',
+  delayReported: 'The crew reported a delay; the forecast holds the task back until the expected time.',
 };
+
+/**
+ * "now", "2 min ago" for a Start offset.
+ * @param {number} minutes
+ */
+export function describeOffset(minutes) {
+  return minutes === 0 ? 'Now' : `${minutes} min ago`;
+}
+
+/**
+ * "10:42:05": the time of day with seconds, for "last updated" labels.
+ * @param {number} ms
+ */
+export function formatClock(ms) {
+  return new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date(ms));
+}

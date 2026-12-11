@@ -3,9 +3,20 @@
  * critical path, and every task with its Jira status, dependencies (the
  * Blocks links read from Jira), planned and forecast times and slack.
  *
- * Everything shown is computed by the backend from the live Jira work items
- * each time the view loads or "Refresh" is pressed. Changing a task's status
- * in Jira and refreshing moves the forecast.
+ * Everything shown is computed by the backend from the live Jira work items.
+ *
+ * Phase 2 adds:
+ *   - the Live Dependency Map (SVG) above the table;
+ *   - the task action drawer (Start / Complete / Report delay) for the
+ *     selected task, from the map or the table;
+ *   - automatic refresh (usePolling): a cheap change-token check every few
+ *     seconds and a full Jira read when something changed or every 30 s.
+ *     Background refreshes never show a spinner, and an answer that arrives
+ *     after a newer one (an action's response, a manual refresh) is dropped.
+ *
+ * The browser clock may be wrong, so every view carries the server's
+ * `observedAt`; the difference is kept as `clockOffsetMs` and used for the
+ * "now" line and the time previews in the drawer.
  *
  * The "What-if" card asks the backend for the forecast at a later time,
  * assuming nothing changes in Jira until then. That simulation is read-only
@@ -13,9 +24,12 @@
  * labelled and styled as simulated. Refresh or "Back to live" returns to the
  * live forecast.
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { router } from '@forge/bridge';
 import { callResolver } from '../lib/api';
+import { usePolling } from '../lib/usePolling';
+import DependencyMap from './map/DependencyMap';
+import TaskActionDrawer from './TaskActionDrawer';
 import {
   formatTime,
   formatDateTime,
@@ -84,18 +98,22 @@ function ActualTimeNote({ task }) {
       </div>
     );
   }
+  // Recorded by a crew member through AveoOps: show who.
+  const name = task.state === 'done' ? task.finishedByName : task.startedByName;
   return (
     <div className="muted small">
       {verb} {formatTime(time)}
+      {name ? ` by ${name}` : ''}
     </div>
   );
 }
 
 /**
- * The task table.
- * @param {{ tasks: Array<object> }} props
+ * The task table. Each row has an "Actions" button that selects the task (the
+ * same as clicking its bar on the map).
+ * @param {{ tasks: Array<object>, selectedKey: string|null, onSelect: (key: string) => void }} props
  */
-function TaskTable({ tasks }) {
+function TaskTable({ tasks, selectedKey, onSelect }) {
   return (
     <div className="table-scroll">
       <table className="results">
@@ -112,11 +130,23 @@ function TaskTable({ tasks }) {
         </thead>
         <tbody>
           {tasks.map((task) => (
-            <tr key={task.key} className={task.critical ? 'row-critical' : undefined}>
+            <tr
+              key={task.key}
+              className={[task.critical && 'row-critical', task.key === selectedKey && 'row-selected'].filter(Boolean).join(' ') || undefined}
+            >
               <td>
                 <strong>{task.code}</strong> {task.name}
                 <div className="small">
-                  <JiraLink issueKey={task.key} />
+                  <JiraLink issueKey={task.key} /> ·{' '}
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => onSelect(task.key)}
+                    aria-pressed={task.key === selectedKey}
+                    title={`Show details and actions for ${task.code}`}
+                  >
+                    Actions
+                  </button>
                   {task.critical && (
                     <>
                       {' '}
@@ -216,29 +246,123 @@ function WhatIfCard({ active, running, error, onRun, onClear }) {
   );
 }
 
+
+/**
+ * "Live · updated 10:42", "Paused" or "Not updating since 10:40, retrying".
+ * @param {{ status: object, simulation: boolean, receivedAt: number|null }} props
+ */
+function LiveStatus({ status, simulation, receivedAt }) {
+  if (simulation) return <span className="live-status muted small">Live updates paused during the what-if</span>;
+  const lastAt = status.lastSuccessAt ?? receivedAt;
+  const last = lastAt ? formatTime(new Date(lastAt).toISOString()) : '–';
+  if (status.failures > 0) {
+    return (
+      <span className="live-status small text-danger" role="status">
+        Could not refresh; showing data from {last}. Retrying…
+      </span>
+    );
+  }
+  if (status.paused) return <span className="live-status muted small">Updates paused · last {last}</span>;
+  return (
+    <span className="live-status muted small" role="status">
+      <span className="live-dot" aria-hidden="true" /> Live · updated {last}
+    </span>
+  );
+}
+
 /**
  * @param {{ turnaroundKey: string, created?: object, onBack: () => void }} props
  */
 export default function TurnaroundDetail({ turnaroundKey, created, onBack }) {
-  const [state, setState] = useState({ status: 'loading', view: null, error: null });
+  const [state, setState] = useState({ status: 'loading', view: null, error: null, receivedAt: null });
   // The simulated view, kept separately so the live view is never overwritten by it.
   const [whatIf, setWhatIf] = useState({ running: false, view: null, error: null });
+  // Server clock minus browser clock, from the last view's `observedAt`.
+  const [clockOffsetMs, setClockOffsetMs] = useState(0);
+  const [selectedKey, setSelectedKey] = useState(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  // Start offsets, delay reasons and limits for the drawer (static; loaded once).
+  const [actionOptions, setActionOptions] = useState(null);
+  const drawerRef = useRef(null);
 
+  // Every request for the live view takes a number; an answer is shown only if
+  // no newer one was started or arrived meanwhile.
+  const sequence = useRef(0);
+
+  /** Shows a live view that just arrived from the backend. */
+  const applyView = useCallback((view) => {
+    const receivedAt = Date.now();
+    setState({ status: 'done', view, error: null, receivedAt });
+    const observedMs = Date.parse(view.observedAt ?? '');
+    if (Number.isFinite(observedMs)) setClockOffsetMs(observedMs - receivedAt);
+  }, []);
+
+  /**
+   * Reads the live view. In the background (polling) there is no spinner, and
+   * a failure is thrown to the scheduler (which backs off) while the last view
+   * stays on screen.
+   */
+  const fetchLive = useCallback(
+    async ({ background }) => {
+      const id = ++sequence.current;
+      if (!background) setState((current) => ({ ...current, status: 'loading', error: null }));
+      try {
+        const view = await callResolver('getTurnaround', { key: turnaroundKey });
+        if (id !== sequence.current) return undefined; // a newer view is already on its way or shown
+        applyView(view);
+        return { rev: view.revision ?? null };
+      } catch (error) {
+        if (background) throw error;
+        if (id === sequence.current) setState((current) => ({ ...current, status: 'done', error: error.message }));
+        return undefined;
+      }
+    },
+    [turnaroundKey, applyView],
+  );
+
+  const polling = usePolling({
+    enabled: Boolean(state.view),
+    checkRevision: async () => (await callResolver('getTurnaroundRevision', { key: turnaroundKey })).rev,
+    refresh: () => fetchLive({ background: true }),
+    completed: state.view?.state === 'completed',
+    pauses: { whatIf: Boolean(whatIf.view), action: actionBusy },
+  });
+  const { markRefreshed } = polling;
+
+  /** First load and the Refresh button: back to live, with a spinner. */
   const load = useCallback(async () => {
-    // A refresh always returns to the live forecast.
     setWhatIf({ running: false, view: null, error: null });
-    setState((current) => ({ ...current, status: 'loading', error: null }));
-    try {
-      const view = await callResolver('getTurnaround', { key: turnaroundKey });
-      setState({ status: 'done', view, error: null });
-    } catch (error) {
-      setState({ status: 'done', view: null, error: error.message });
-    }
-  }, [turnaroundKey]);
+    const result = await fetchLive({ background: false });
+    if (result) markRefreshed(result);
+  }, [fetchLive, markRefreshed]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    callResolver('getTaskActionOptions')
+      .then(setActionOptions)
+      .catch(() => setActionOptions(null)); // the drawer falls back to built-in defaults
+  }, []);
+
+  /** An action's response carries the refreshed view: show it straight away. */
+  const onActionResult = useCallback(
+    (response) => {
+      if (!response?.view) return;
+      sequence.current += 1; // any poll started before the action is now stale
+      applyView(response.view);
+      markRefreshed({ rev: response.view.revision ?? null });
+    },
+    [applyView, markRefreshed],
+  );
+
+  const selectTask = useCallback((key) => setSelectedKey((current) => (current === key ? null : key)), []);
+
+  // Selecting from the table scrolls the drawer (under the map) into view.
+  useEffect(() => {
+    if (selectedKey) drawerRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+  }, [selectedKey]);
 
   const runWhatIf = useCallback(
     async (simulateAt) => {
@@ -261,6 +385,7 @@ export default function TurnaroundDetail({ turnaroundKey, created, onBack }) {
   const delay = describeDelay(view?.forecast?.delayMin);
   const nameByCode = new Map((view?.tasks ?? []).map((task) => [task.code, task.name]));
   const simLabel = (label) => (simulation ? `${label} (what-if)` : label);
+  const selectedTask = view?.tasks.find((task) => task.key === selectedKey) ?? null;
 
   return (
     <>
@@ -287,7 +412,8 @@ export default function TurnaroundDetail({ turnaroundKey, created, onBack }) {
           )}
         </div>
         <div className="card-actions">
-          <button type="button" className="secondary" onClick={load} disabled={state.status === 'loading'}>
+          {state.view && <LiveStatus status={polling.status} simulation={Boolean(simulation)} receivedAt={state.receivedAt} />}
+          <button type="button" className="secondary" onClick={load} disabled={state.status === 'loading' || actionBusy}>
             {state.status === 'loading' ? 'Refreshing…' : simulation ? 'Refresh (live)' : 'Refresh'}
           </button>
         </div>
@@ -340,6 +466,31 @@ export default function TurnaroundDetail({ turnaroundKey, created, onBack }) {
             </div>
           )}
 
+          {/* The map draws its own card, header and legend. */}
+          <DependencyMap
+            view={view}
+            simulatedAt={simulation?.simulatedAt ?? null}
+            clockOffsetMs={clockOffsetMs}
+            selectedKey={selectedKey}
+            onSelect={selectTask}
+          />
+
+          {selectedTask && (
+            <div ref={drawerRef}>
+              <TaskActionDrawer
+                task={selectedTask}
+                tasks={view.tasks}
+                turnaroundKey={view.key}
+                options={actionOptions}
+                clockOffsetMs={clockOffsetMs}
+                readOnly={Boolean(simulation) || view.state === 'completed'}
+                onResult={onActionResult}
+                onBusyChange={setActionBusy}
+                onClose={() => setSelectedKey(null)}
+              />
+            </div>
+          )}
+
           <WhatIfCard active={Boolean(simulation)} running={whatIf.running} error={whatIf.error} onRun={runWhatIf} onClear={clearWhatIf} />
 
           {view.forecast && view.forecast.criticalPath.length > 0 && (
@@ -359,15 +510,15 @@ export default function TurnaroundDetail({ turnaroundKey, created, onBack }) {
           <section className="card">
             <h3 className="flush">{simLabel('Ground tasks')}</h3>
             <p className="muted small">
-              Dependencies are the Jira Blocks links. Status changes in Jira update the forecast on refresh.
+              Dependencies are the Jira Blocks links. The page refreshes by itself when a task changes, in AveoOps or in Jira.
             </p>
             {view.timesApproximated && (
               <p className="muted small">
-                Times marked ≈ are approximations from when the status was changed in Jira, not recorded operational times.
-                Crew task updates (Phase 2) will replace them.
+                Times marked ≈ are approximations from when the status was changed in Jira, not recorded operational times. Starting and
+                completing tasks here records exact times.
               </p>
             )}
-            <TaskTable tasks={view.tasks} />
+            <TaskTable tasks={view.tasks} selectedKey={selectedKey} onSelect={selectTask} />
           </section>
         </>
       )}

@@ -17,26 +17,19 @@
  */
 import { AIRCRAFT_ATTRIBUTES, DATA_MODEL_VERSION, DEPENDENCY_LINK_TYPE, PROPERTY_KEYS } from '../config.js';
 import { TASK_STATES, computeSchedule, ScheduleError } from '../engine/schedule.js';
+import { UserFacingError } from './errors.js';
+import { parseJiraDateTime } from './jiraTime.js';
+import { normaliseTaskOps, recordedTimes, activeDelay, delayConstraints, delayReasonLabel } from './taskOps.js';
+
+// Re-exported so existing imports (`from './model'`) keep working; both moved
+// to small modules of their own so taskOps.js can share them.
+export { UserFacingError, parseJiraDateTime };
 
 const MINUTE_MS = 60 * 1000;
 
 /** Shortest and longest scheduled turnaround the create form accepts. */
 export const MIN_TURNAROUND_MIN = 10;
 export const MAX_TURNAROUND_MIN = 12 * 60;
-
-/** Error whose message is safe and useful to show to the person using the app. */
-export class UserFacingError extends Error {
-  /**
-   * @param {string} message
-   * @param {object} [details]
-   */
-  constructor(message, details = {}) {
-    super(message);
-    this.name = 'UserFacingError';
-    this.userFacing = true;
-    this.details = details;
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Create form input
@@ -352,25 +345,9 @@ export function compareDependencies(createdTasks, predecessorKeysByKey, template
 }
 
 /**
- * Parses a Jira date-time such as "2026-12-11T10:41:23.456+0530".
- *
- * Jira writes the UTC offset without a colon (+0530). JavaScript's Date.parse
- * only promises to understand "+05:30", so the colon is added first.
- *
- * @param {unknown} value
- * @returns {number|null} Milliseconds since the epoch, or null if missing or invalid.
- */
-export function parseJiraDateTime(value) {
-  if (typeof value !== 'string' || value.trim() === '') return null;
-  const normalised = value.trim().replace(/([+-]\d{2})(\d{2})$/, '$1:$2');
-  const ms = Date.parse(normalised);
-  return Number.isNaN(ms) ? null : ms;
-}
-
-/**
  * Where a task's actual start or finish time came from:
- *  - `recorded`: written into the `aveoops-task` property (by Phase 2's task
- *    panel). A real operational timestamp.
+ *  - `recorded`: recorded by a crew action (Phase 2) in the `aveoops-task-ops`
+ *    property. A real operational timestamp.
  *  - `statusChange`: approximated from Jira's `statuscategorychangedate`.
  *  - `null`: unknown; the engine assumes the plan (or now).
  */
@@ -424,18 +401,28 @@ export function observedActualTimes({ state, data, statusCategoryChangedAt, obse
 /**
  * Builds the schedule-engine input from the task work items read from Jira.
  *
+ * Two properties feed each task: the baseline plan (`aveoops-task`) and, from
+ * Phase 2, the crew's record (`aveoops-task-ops`). Recorded times that belong
+ * to the task's current run (see taskOps.recordedTimes) win over the
+ * status-change approximation; the latest delay report becomes a
+ * `notBefore` / `finishNotBefore` constraint for the engine.
+ *
  * @param {Array<object>} issues Task issues with `fields.status`, `fields.issuelinks`,
- *   `fields.statuscategorychangedate` and `properties['aveoops-task']`.
+ *   `fields.statuscategorychangedate`, `properties['aveoops-task']` and
+ *   (optionally) `properties['aveoops-task-ops']`.
  * @param {string} propertyKey Usually PROPERTY_KEYS.task.
  * @param {string} linkTypeName Usually "Blocks".
  * @param {number} observedAt When the work items were read (ms), see observedActualTimes.
- * @returns {{ engineTasks: Array<object>, skipped: string[], timeSources: Map<string, string|null> }}
+ * @returns {{ engineTasks: Array<object>, skipped: string[], timeSources: Map<string, string|null>,
+ *   opsByKey: Map<string, object>, delayByKey: Map<string, object|null> }}
  */
 export function engineTasksFromIssues(issues, propertyKey, linkTypeName, observedAt = Date.now()) {
   const memberKeys = new Set(issues.map((issue) => issue.key));
   const engineTasks = [];
   const skipped = [];
   const timeSources = new Map();
+  const opsByKey = new Map();
+  const delayByKey = new Map();
 
   for (const issue of issues) {
     const data = issue.properties?.[propertyKey];
@@ -444,13 +431,21 @@ export function engineTasksFromIssues(issues, propertyKey, linkTypeName, observe
       continue;
     }
     const state = taskStateFromStatusCategory(issue.fields?.status?.statusCategory?.key);
+    const statusCategoryChangedAt = issue.fields?.statuscategorychangedate;
+    const ops = normaliseTaskOps(issue.properties?.[PROPERTY_KEYS.taskOps], data.turnaroundKey);
+    const recorded = recordedTimes({ state, ops, statusCategoryChangedAt });
     const { actualStart, actualFinish, timeSource } = observedActualTimes({
       state,
-      data,
-      statusCategoryChangedAt: issue.fields?.statuscategorychangedate,
+      // The ops record first; the plan property's own fields (always null so
+      // far) remain a fallback for data written before Phase 2.
+      data: { actualStart: recorded.actualStart ?? data.actualStart ?? null, actualFinish: recorded.actualFinish ?? data.actualFinish ?? null },
+      statusCategoryChangedAt,
       observedAt,
     });
+    const delay = activeDelay({ state, ops, statusCategoryChangedAt });
     timeSources.set(issue.key, timeSource);
+    opsByKey.set(issue.key, ops);
+    delayByKey.set(issue.key, delay);
     engineTasks.push({
       id: issue.key,
       durationMin: data.plannedDurationMin,
@@ -458,9 +453,46 @@ export function engineTasksFromIssues(issues, propertyKey, linkTypeName, observe
       state,
       actualStart,
       actualFinish,
+      ...delayConstraints(delay),
     });
   }
-  return { engineTasks, skipped, timeSources };
+  return { engineTasks, skipped, timeSources, opsByKey, delayByKey };
+}
+
+/**
+ * One task as the task actions need it: its state, crew record, recorded
+ * times for the current run, and the blockers that are not Done yet.
+ *
+ * @param {object} issue The task work item (same shape as for engineTasksFromIssues).
+ * @param {Array<object>} siblings All task work items of the turnaround (for blocker states and names).
+ * @returns {import('./taskOps.js').TaskSnapshot & { turnaroundKey: string|null, statusCategoryChangedAt: unknown }}
+ */
+export function taskSnapshot(issue, siblings = []) {
+  const data = issue.properties?.[PROPERTY_KEYS.task] ?? {};
+  const state = taskStateFromStatusCategory(issue.fields?.status?.statusCategory?.key);
+  const statusCategoryChangedAt = issue.fields?.statuscategorychangedate;
+  const ops = normaliseTaskOps(issue.properties?.[PROPERTY_KEYS.taskOps], data.turnaroundKey);
+  const byKey = new Map(siblings.map((sibling) => [sibling.key, sibling]));
+  const memberKeys = new Set(siblings.map((sibling) => sibling.key));
+  const openBlockers = blockingKeys(issue, DEPENDENCY_LINK_TYPE, memberKeys.size > 0 ? memberKeys : undefined)
+    .map((key) => byKey.get(key))
+    .filter((blocker) => blocker && taskStateFromStatusCategory(blocker.fields?.status?.statusCategory?.key) !== TASK_STATES.done)
+    .map((blocker) => ({
+      key: blocker.key,
+      code: blocker.properties?.[PROPERTY_KEYS.task]?.code ?? blocker.key,
+      name: blocker.properties?.[PROPERTY_KEYS.task]?.name ?? blocker.fields?.summary ?? '',
+    }));
+  return {
+    key: issue.key,
+    code: data.code ?? issue.key,
+    name: data.name ?? issue.fields?.summary ?? '',
+    turnaroundKey: data.turnaroundKey ?? null,
+    state,
+    statusCategoryChangedAt,
+    ops,
+    recorded: recordedTimes({ state, ops, statusCategoryChangedAt }),
+    openBlockers,
+  };
 }
 
 /** A task more than this late against its plan is flagged in the UI. */
@@ -483,7 +515,12 @@ const LATE_GRACE_MS = MINUTE_MS;
  */
 export function buildTurnaroundView({ key, parentIssue, data, taskIssues, now, observedAt = now }) {
   const warnings = [];
-  const { engineTasks, skipped, timeSources } = engineTasksFromIssues(taskIssues, PROPERTY_KEYS.task, DEPENDENCY_LINK_TYPE, observedAt);
+  const { engineTasks, skipped, timeSources, opsByKey, delayByKey } = engineTasksFromIssues(
+    taskIssues,
+    PROPERTY_KEYS.task,
+    DEPENDENCY_LINK_TYPE,
+    observedAt,
+  );
   const stateByKey = new Map(engineTasks.map((task) => [task.id, task.state]));
   if (skipped.length > 0) warnings.push(`Ignored work items without AveoOps task data: ${skipped.join(', ')}.`);
 
@@ -530,6 +567,13 @@ export function buildTurnaroundView({ key, parentIssue, data, taskIssues, now, o
       flags.push('outOfSequence');
     }
 
+    // Phase 2: what the crew recorded.
+    const ops = opsByKey.get(task.id);
+    const delay = delayByKey.get(task.id) ?? null;
+    if (delay) flags.push('delayReported');
+    // A confirmed "start anyway" stays visible for good, even after the blockers finish.
+    if (ops.outOfSequence) flags.push('outOfSequenceConfirmed');
+
     return {
       key: task.id,
       code: taskData.code,
@@ -551,6 +595,41 @@ export function buildTurnaroundView({ key, parentIssue, data, taskIssues, now, o
       slackMin: live?.slackMin ?? null,
       critical: live?.critical ?? false,
       flags,
+      // Who recorded the times, and how far back a start was dated.
+      startedByName: timeSources.get(task.id) === TIME_SOURCES.recorded && task.actualStart ? ops.startedByName : null,
+      finishedByName: timeSources.get(task.id) === TIME_SOURCES.recorded && task.actualFinish ? ops.finishedByName : null,
+      startOffsetMin: timeSources.get(task.id) === TIME_SOURCES.recorded && task.actualStart ? ops.startOffsetMin : null,
+      // The delay that currently holds the task back, if any.
+      activeDelay: delay && {
+        phase: delay.phase,
+        reasonCode: delay.reasonCode,
+        reasonLabel: delayReasonLabel(delay.reasonCode),
+        minutes: delay.minutes,
+        note: delay.note ?? null,
+        reportedAt: delay.reportedAt,
+        reportedByName: delay.reportedByName ?? null,
+        expectedAt: delay.expectedAt,
+      },
+      // Every delay report on the task, newest first.
+      delays: [...ops.delays]
+        .sort((a, b) => Date.parse(b.reportedAt) - Date.parse(a.reportedAt))
+        .map((entry) => ({
+          phase: entry.phase,
+          reasonCode: entry.reasonCode,
+          reasonLabel: delayReasonLabel(entry.reasonCode),
+          minutes: entry.minutes,
+          note: entry.note ?? null,
+          reportedAt: entry.reportedAt,
+          reportedByName: entry.reportedByName ?? null,
+          commentId: entry.commentId ?? null,
+        })),
+      outOfSequenceOverride: ops.outOfSequence
+        ? {
+            confirmedByName: ops.outOfSequence.confirmedByName ?? null,
+            confirmedAt: ops.outOfSequence.confirmedAt ?? null,
+            openBlockers: ops.outOfSequence.openBlockers ?? [],
+          }
+        : null,
     };
   });
   rows.sort((a, b) => Date.parse(a.forecastStart ?? a.plannedStart) - Date.parse(b.forecastStart ?? b.plannedStart) || a.code.localeCompare(b.code));
@@ -583,6 +662,9 @@ export function buildTurnaroundView({ key, parentIssue, data, taskIssues, now, o
     // True when any actual time was approximated from a Jira status change,
     // so the page can explain that those times are not operational timestamps.
     timesApproximated: rows.some((row) => row.timeSource === TIME_SOURCES.statusChange),
+    // When Jira was read, by the server's clock. The page uses it to correct
+    // for a browser clock that is fast or slow (the "now" line, the Start preview).
+    observedAt: new Date(observedAt).toISOString(),
     tasks: rows,
     warnings,
   };

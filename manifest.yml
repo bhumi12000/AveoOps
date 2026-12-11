@@ -9,6 +9,21 @@ modules:
         function: control-page-resolver
       title: AveoOps
 
+  # Ramp-team panel (Phase 2, UI Kit): Start / Complete / Report delay on each
+  # Turnaround Task work item. Shares the page's resolver function, so every
+  # rule (permissions, idempotency, the delay comment) is the same code.
+  jira:issueContext:
+    - key: aveoops-task-context
+      resource: task-context
+      render: native
+      resolver:
+        function: control-page-resolver
+      title: AveoOps turnaround task
+      label: AveoOps
+      displayConditions:
+        projectKey: TURN
+        issueType: Turnaround Task
+
   # Async events: the readiness page pushes an event, this consumer handles it with no user present.
   # @forge/events v2+ uses `function:` here; the old `resolver:` form is v1 only.
   consumer:
@@ -78,6 +93,9 @@ resources:
     path: static/turnaround-control/build
     entry:
       entry: jira-global-page.html
+  # UI Kit source for the ramp-team panel; Forge bundles it on deploy.
+  - key: task-context
+    path: src/frontend/taskContext.jsx
 
 permissions:
   scopes:

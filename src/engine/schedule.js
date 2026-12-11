@@ -108,7 +108,13 @@ export function topologicalOrder(tasks) {
  *   state?: 'notStarted'|'inProgress'|'done',
  *   actualStart?: string|null,
  *   actualFinish?: string|null,
+ *   notBefore?: string|null,
+ *   finishNotBefore?: string|null,
  * }>} params.tasks
+ *   `notBefore` (Phase 2, a reported start delay): a task that has not started
+ *   cannot start before this time. `finishNotBefore` (a reported delay on a
+ *   running task): it cannot finish before this time. Both are ignored in the
+ *   other states and default to "no constraint".
  * @returns {{
  *   order: string[],
  *   tasks: Record<string, {state: string, start: string, finish: string, latestStart: string, latestFinish: string, slackMin: number|null, critical: boolean}>,
@@ -157,6 +163,9 @@ export function computeSchedule({ startAt, deadline = null, now = null, tasks })
     const state = task.state ?? TASK_STATES.notStarted;
     const actualStart = toMs(task.actualStart);
     const actualFinish = toMs(task.actualFinish);
+    // Delay constraints reported by the crew (null when there are none).
+    const notBefore = toMs(task.notBefore);
+    const finishNotBefore = toMs(task.finishNotBefore);
 
     // A task can start once the turnaround begins and every predecessor is done.
     const readyAt = Math.max(startMs, ...task.predecessors.map((predecessor) => finish.get(predecessor)));
@@ -171,10 +180,12 @@ export function computeSchedule({ startAt, deadline = null, now = null, tasks })
     } else if (state === TASK_STATES.inProgress) {
       // A running task finishes after its duration, and not before now (it is still running).
       taskStart = actualStart ?? (nowMs === null ? readyAt : Math.min(readyAt, nowMs));
-      taskFinish = Math.max(taskStart + durationMs, nowMs ?? -Infinity);
+      // A reported delay ("we need 8 more minutes") pushes the finish out too.
+      taskFinish = Math.max(taskStart + durationMs, nowMs ?? -Infinity, finishNotBefore ?? -Infinity);
     } else {
-      // A task that has not started cannot start in the past.
-      taskStart = Math.max(readyAt, nowMs ?? -Infinity);
+      // A task that has not started cannot start in the past, nor before a
+      // reported delay ("the catering truck is 12 minutes away") allows.
+      taskStart = Math.max(readyAt, nowMs ?? -Infinity, notBefore ?? -Infinity);
       taskFinish = taskStart + durationMs;
     }
 

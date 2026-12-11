@@ -29,7 +29,7 @@ import { detectJiraSetup } from './jiraSetup';
 import { getAircraft } from './assetsAircraft';
 import { jiraRequest, mapWithConcurrency } from './jiraClient';
 import { refreshTurnaround, simulateTurnaround } from './turnaroundReader';
-import { PROPERTY_KEYS, FORECAST_KEY_PREFIX, TURN_PROJECT_KEY, TURNAROUND_WORK_ITEM_TYPE } from '../config';
+import { PROPERTY_KEYS, FORECAST_KEY_PREFIX, REVISION_KEY_PREFIX, TURN_PROJECT_KEY, TURNAROUND_WORK_ITEM_TYPE } from '../config';
 
 /** Issue-link calls in flight at once while creating a turnaround. */
 const LINK_CONCURRENCY = 4;
@@ -40,39 +40,115 @@ const LIST_LIMIT = 50;
 /** Jira work item keys look like TURN-12. Checked before a key is put into JQL or a URL. */
 const ISSUE_KEY_PATTERN = /^[A-Z][A-Z0-9_]+-\d+$/;
 
-function assertIssueKey(key) {
+/** Rejects anything that is not a Jira work item key before it reaches JQL or a URL. */
+export function assertIssueKey(key) {
   if (typeof key !== 'string' || !ISSUE_KEY_PATTERN.test(key)) throw new UserFacingError(`"${key}" is not a valid work item key.`);
+}
+
+/** Fields every task read asks for. statuscategorychangedate approximates actual times (model.js). */
+const TASK_FIELDS = ['summary', 'status', 'issuelinks', 'statuscategorychangedate'];
+
+/** Both task properties: the baseline plan and (Phase 2) the crew's record. */
+const TASK_PROPERTIES = [PROPERTY_KEYS.task, PROPERTY_KEYS.taskOps];
+
+/** Parallel single-item reads in the deleted-task fallback. */
+const FALLBACK_READ_CONCURRENCY = 4;
+
+/**
+ * Reads one task work item directly (strongly consistent, unlike search).
+ * @param {string} key
+ */
+export async function readTaskIssue(key) {
+  assertIssueKey(key);
+  return jiraRequest({
+    label: `Read ${key}`,
+    path: route`/rest/api/3/issue/${key}?fields=${TASK_FIELDS.join(',')}&properties=${TASK_PROPERTIES.join(',')}`,
+  });
 }
 
 /**
  * Reads work items by key with JQL. `reconcileIssues` asks Jira for
  * read-after-write consistency, so items created moments ago are included.
  *
+ * Jira rejects the whole `key in (...)` query (HTTP 400) when one of the keys
+ * no longer exists, for example a task deleted by hand. In that case each task
+ * is read on its own and the missing ones are left out, so the turnaround
+ * still loads and the view warns "Tasks no longer in Jira" (Phase 1 open risk,
+ * fixed in Phase 2).
+ *
  * @param {Array<{key: string, id: string}>} refs
  * @param {string} label
  */
-async function readTaskIssues(refs, label) {
+export async function readTaskIssues(refs, label) {
   if (refs.length === 0) return [];
   refs.forEach((ref) => assertIssueKey(ref.key));
-  const data = await jiraRequest({
-    label,
-    method: 'POST',
-    path: route`/rest/api/3/search/jql`,
-    body: {
-      jql: `key in (${refs.map((ref) => ref.key).join(', ')})`,
-      // statuscategorychangedate approximates actual start/finish times (model.js, observedActualTimes).
-      fields: ['summary', 'status', 'issuelinks', 'statuscategorychangedate'],
-      properties: [PROPERTY_KEYS.task],
-      maxResults: 100,
-      reconcileIssues: refs.map((ref) => Number(ref.id)).filter(Number.isFinite),
-    },
-  });
-  return data?.issues ?? [];
+  try {
+    const data = await jiraRequest({
+      label,
+      method: 'POST',
+      path: route`/rest/api/3/search/jql`,
+      body: {
+        jql: `key in (${refs.map((ref) => ref.key).join(', ')})`,
+        fields: TASK_FIELDS,
+        properties: TASK_PROPERTIES,
+        maxResults: 100,
+        reconcileIssues: refs.map((ref) => Number(ref.id)).filter(Number.isFinite),
+      },
+    });
+    return data?.issues ?? [];
+  } catch (error) {
+    if (error.details?.status !== 400) throw error;
+    // One of the keys is gone (or hidden from this user): read them one by one.
+    const results = await mapWithConcurrency(refs, FALLBACK_READ_CONCURRENCY, (ref) => readTaskIssue(ref.key));
+    const failure = results.find((result) => result.status === 'rejected' && result.reason?.details?.status !== 404);
+    if (failure) throw failure.reason;
+    return results.filter((result) => result.status === 'fulfilled').map((result) => result.value);
+  }
 }
 
-/** Saves the latest forecast so lists (and later, Rovo) need not recompute it. */
+/** The parts of a forecast that matter to the list and to Rovo (not when it was computed). */
+const forecastSignature = (forecast) =>
+  JSON.stringify([forecast?.predictedOffBlock, forecast?.delayMin, forecast?.criticalPath, forecast?.state]);
+
+/**
+ * Saves the latest forecast so lists (and later, Rovo) need not recompute it.
+ * With the page polling, most refreshes produce the same forecast, so it is
+ * only written when it actually changed.
+ */
 async function cacheForecast(key, forecast) {
-  if (forecast) await kvs.set(`${FORECAST_KEY_PREFIX}${key}`, forecast);
+  if (!forecast) return;
+  const storageKey = `${FORECAST_KEY_PREFIX}${key}`;
+  const previous = await kvs.get(storageKey);
+  if (previous && forecastSignature(previous) === forecastSignature(forecast)) return;
+  await kvs.set(storageKey, forecast);
+}
+
+/**
+ * The turnaround's change token: a new value is written whenever a task
+ * action changes it. Open pages poll this (a KVS read, no Jira call) and only
+ * reload the turnaround from Jira when it changes.
+ *
+ * @param {string} key Turnaround key.
+ * @returns {Promise<string|null>}
+ */
+export async function getTurnaroundRevision(key) {
+  assertIssueKey(key);
+  const stored = await kvs.get(`${REVISION_KEY_PREFIX}${key}`);
+  return stored?.rev ?? null;
+}
+
+/**
+ * Writes a new change token for a turnaround. A random part keeps two changes
+ * in the same millisecond distinct, so no read-modify-write is needed.
+ *
+ * @param {string} key Turnaround key.
+ */
+export async function bumpTurnaroundRevision(key) {
+  assertIssueKey(key);
+  const now = Date.now();
+  const rev = `${now}-${Math.random().toString(36).slice(2, 10)}`;
+  await kvs.set(`${REVISION_KEY_PREFIX}${key}`, { rev, at: new Date(now).toISOString() });
+  return rev;
 }
 
 /** Checks the TURN project and explains anything that would make creation fail. */
@@ -324,7 +400,7 @@ export async function listTurnarounds() {
  * Read-only access to Jira for the forecast functions in turnaroundReader.js.
  * It only exposes two reads: there is deliberately no way to write through it.
  */
-const jiraReader = Object.freeze({
+export const jiraReader = Object.freeze({
   readTurnaroundIssue: (key) => {
     assertIssueKey(key);
     return jiraRequest({
@@ -347,7 +423,12 @@ const forecastStore = Object.freeze({ save: cacheForecast });
  */
 export async function getTurnaround(key) {
   assertIssueKey(key);
-  return refreshTurnaround({ key, reader: jiraReader, forecastStore, clock: Date.now });
+  // Read the change token BEFORE Jira: if something changes while Jira is
+  // being read, the page sees a newer token on its next poll and reloads,
+  // rather than missing the change.
+  const revision = await getTurnaroundRevision(key);
+  const view = await refreshTurnaround({ key, reader: jiraReader, forecastStore, clock: Date.now });
+  return { ...view, revision };
 }
 
 /**

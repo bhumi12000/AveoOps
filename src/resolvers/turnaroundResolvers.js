@@ -6,7 +6,8 @@
  * generic "There was an error invoking the function", so expected problems
  * (a missing setup step, a field Jira rejected) would be hidden from the user.
  */
-import { createTurnaround, getSetup, getTurnaround, getTurnaroundWhatIf, listTurnarounds } from '../turnaround/service';
+import { createTurnaround, getSetup, getTurnaround, getTurnaroundRevision, getTurnaroundWhatIf, listTurnarounds } from '../turnaround/service';
+import { completeTask, getTaskActionOptions, getTaskContext, reportDelay, startTask } from '../turnaround/taskActions';
 import { listAircraft } from '../turnaround/assetsAircraft';
 import { selectTemplate } from '../turnaround/template';
 
@@ -81,4 +82,29 @@ export function registerTurnaroundResolvers(resolver) {
    * scheduledOnBlock, scheduledOffBlock } with times as ISO 8601 strings.
    */
   resolver.define('createTurnaround', respond(({ payload, context }) => createTurnaround(payload ?? {}, context)));
+
+  // --- Phase 2: crew task actions and live updates ---------------------------------------
+  // The user's identity always comes from `context` (set by Forge), never from the payload.
+
+  /** Payload: { turnaroundKey, taskKey, requestId, startOffsetMin: 0|2|5|10, confirmOutOfSequence? }. */
+  resolver.define('startTask', respond(({ payload, context }) => startTask(payload ?? {}, context)));
+
+  /** Payload: { turnaroundKey, taskKey, requestId }. Always recorded at server time. */
+  resolver.define('completeTask', respond(({ payload, context }) => completeTask(payload ?? {}, context)));
+
+  /** Payload: { turnaroundKey, taskKey, requestId, reasonCode, minutes, note? }. Adds one Jira comment. */
+  resolver.define('reportDelay', respond(({ payload, context }) => reportDelay(payload ?? {}, context)));
+
+  /** The fixed choices for the action forms: start offsets, delay reasons, limits. */
+  resolver.define('getTaskActionOptions', respond(() => getTaskActionOptions()));
+
+  /**
+   * The turnaround's change token, for polling. Payload: { key }. Reads Forge
+   * storage only (no Jira call), so open pages can ask every few seconds.
+   */
+  resolver.define('getTurnaroundRevision', respond(async ({ payload }) => ({ rev: await getTurnaroundRevision(payload?.key) })));
+
+  /** The ramp-team panel on a Jira work item. Payload: { taskKey }. */
+  // The panel passes the key; the module context (context.extension.issue) is the fallback.
+  resolver.define('getTaskContext', respond(({ payload, context }) => getTaskContext(payload?.taskKey ?? context?.extension?.issue?.key)));
 }
