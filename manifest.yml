@@ -1,12 +1,12 @@
 modules:
-  # Turnaround Control page (Custom UI). In Phase 0 it shows the Platform Readiness checks.
+  # Turnaround Control page (Custom UI): the Turnarounds tab (Phase 1) and the Platform readiness tab (Phase 0).
   jira:globalPage:
     - key: aveoops-global-page
       # "<resource key>/<entry name>": the resource below names its HTML file under entry "entry".
       # Without "/entry", Forge looks for index.html instead and the linter fails.
       resource: turnaround-control/entry
       resolver:
-        function: readiness-resolver
+        function: control-page-resolver
       title: AveoOps
 
   # Async events: the readiness page pushes an event, this consumer handles it with no user present.
@@ -62,8 +62,8 @@ modules:
           description: The user's request, in their own words.
 
   function:
-    - key: readiness-resolver
-      handler: index.readinessResolver
+    - key: control-page-resolver
+      handler: index.controlPageResolver
     - key: queue-consumer
       handler: index.queueConsumer
     - key: work-item-updated
@@ -81,8 +81,11 @@ resources:
 
 permissions:
   scopes:
-    # Jira: projects, link types, permissions, and the work-item-updated event.
+    # Jira: projects, link types, permissions, search, and the work-item-updated event.
     - read:jira-work
+    # Jira: create turnaround and task work items, Blocks links and AveoOps issue
+    # properties; delete them again if a create fails part-way (Phase 1).
+    - write:jira-work
     # Jira: /rest/api/3/myself (current user's name).
     - read:jira-user
     # Forge Key-Value Storage.

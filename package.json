@@ -4,7 +4,8 @@
   "description": "AveoOps: aircraft turnaround coordination on Atlassian Forge",
   "scripts": {
     "build:ui": "npm --prefix static/turnaround-control run build",
-    "install:ui": "npm --prefix static/turnaround-control install"
+    "install:ui": "npm --prefix static/turnaround-control install",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"tests/*.test.mjs\""
   },
   "dependencies": {
     "@forge/api": "^8.6.0",

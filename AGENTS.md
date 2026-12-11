@@ -11,6 +11,7 @@ You are building apps designed to be installed into a single customer site. The 
 - Any other view (for example the ramp-team task panel) defaults to UI Kit.
 - Language: vanilla JavaScript (no TypeScript) for both backend and frontend.
 - Custom UI is not built by `forge deploy`: run `npm run build:ui` before every deploy.
+- Run `npm test` (Node's built-in test runner) after changing the schedule engine, templates or data model. Pure modules (`src/engine`, `src/turnaround/model.js`, `template.js`, `turnaroundReader.js`, `src/lib/assetsSchema.js`) use explicit `.js` import extensions so Node can load them in tests; keep them free of Forge imports.
 - Plans, reports and docs live as Markdown under `docs/`.
 
 # Code Style

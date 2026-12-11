@@ -226,6 +226,8 @@ Phases 3 and 4 overlap by a day because both depend only on the Phase 1 engine; 
 
 ### Phase 1: Turnaround creation and engine (11 to 13 Dec)
 
+Status (11 Dec): **complete.** Deployed to `development` and verified live: TURN-15 was created with 12 tasks and 15 verified Blocks links; the live forecast, ≈ actual times, the read-only what-if simulation and the list all pass; Phase 0 readiness still passes. All 41 automated tests pass. Actual times are approximated from Jira status changes until Phase 2 records real ones. See [PHASE1_JIRA_FOUNDATION.md](PHASE1_JIRA_FOUNDATION.md).
+
 - **Objective:** a turnaround exists as real Jira data with a correct forecast.
 - **Work:** the A320 task template (about 12 tasks with durations and dependencies); a create form that picks the aircraft from Assets and generates the parent, children and "blocks" links; the schedule engine with unit tests for critical path and slack.
 - **Outcome:** one click creates a full turnaround in Jira; the engine returns predicted off-block time.

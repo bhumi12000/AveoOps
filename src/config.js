@@ -16,6 +16,43 @@ export const REQUIRED_WORK_ITEM_TYPES = ['Turnaround', 'Turnaround Task', 'Delay
 /** Issue link type used to model "task A must finish before task B starts". */
 export const DEPENDENCY_LINK_TYPE = 'Blocks';
 
+/** The two work item types Phase 1 creates (names as shown in Jira). */
+export const TURNAROUND_WORK_ITEM_TYPE = 'Turnaround';
+export const TASK_WORK_ITEM_TYPE = 'Turnaround Task';
+
+/**
+ * Link type used to tie a task to its turnaround when the TURN project's work
+ * item hierarchy does not allow "Turnaround Task" to be a child of "Turnaround"
+ * (for example when both are standard, level-0 types). See src/turnaround/jiraSetup.js.
+ */
+export const MEMBERSHIP_LINK_TYPE = 'Relates';
+
+/**
+ * Issue (entity) property keys. AveoOps keeps its structured data on the work
+ * items themselves, so Jira stays the system of record and no custom fields or
+ * admin configuration are needed.
+ */
+export const PROPERTY_KEYS = {
+  turnaround: 'aveoops-turnaround',
+  task: 'aveoops-task',
+};
+
+/** Version of the data stored in the properties above, for future migrations. */
+export const DATA_MODEL_VERSION = 1;
+
+/**
+ * Assets attribute names that hold aircraft facts. Each list is tried in order
+ * (case-insensitively), so a site can name the attribute slightly differently.
+ */
+export const AIRCRAFT_ATTRIBUTES = {
+  registration: ['Registration', 'Tail Number', 'Name'],
+  aircraftType: ['Aircraft Type', 'Type', 'Model'],
+  operator: ['Operator', 'Airline'],
+};
+
+/** Forge KVS key prefix for the latest computed forecast of each turnaround. */
+export const FORECAST_KEY_PREFIX = 'forecast:';
+
 /**
  * The Assets object schema created by hand in Phase 0, identified two ways.
  * The schema list API returns a display name (`displayName`) and a key

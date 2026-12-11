@@ -18,32 +18,8 @@
  */
 import { route } from '@forge/api';
 import { checkedRequest, withoutData } from '../lib/productRequest';
-import { ASSETS_SCHEMA_NAME, ASSETS_SCHEMA_KEY, AIRCRAFT_OBJECT_TYPE } from '../config';
-
-/** Lower-cases and trims a value so comparisons ignore case and stray spaces. */
-const normalise = (value) => (typeof value === 'string' ? value.trim().toLowerCase() : '');
-
-/** The values that identify the AveoOps schema, already normalised. */
-const SCHEMA_IDENTIFIERS = new Set([normalise(ASSETS_SCHEMA_NAME), normalise(ASSETS_SCHEMA_KEY)]);
-
-/**
- * True when a schema from the list API is the AveoOps schema.
- *
- * The API returns three text fields per schema: `displayName` (what admins see,
- * e.g. "AveoOps Airport"), `objectSchemaKey` and `name` (which on this site holds
- * the key, e.g. "aveoops_airport"). Any of them may match either identifier.
- *
- * @param {object} schema One entry from `values` in the schema list response.
- */
-function isAveoOpsSchema(schema) {
-  return [schema.displayName, schema.objectSchemaKey, schema.name].some((field) =>
-    SCHEMA_IDENTIFIERS.has(normalise(field)),
-  );
-}
-
-/** A short "Display name (key)" label for a schema, used in findings. */
-const describeSchema = (schema) =>
-  `${schema.displayName ?? schema.name}${schema.objectSchemaKey ? ` (${schema.objectSchemaKey})` : ''}`;
+import { ASSETS_SCHEMA_NAME, AIRCRAFT_OBJECT_TYPE } from '../config';
+import { isAveoOpsSchema, describeSchema } from '../lib/assetsSchema';
 
 /**
  * Looks up the site's Assets workspace ID.

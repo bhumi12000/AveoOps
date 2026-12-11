@@ -148,3 +148,268 @@ button:disabled {
   background: var(--ds-background-neutral, #091e420f);
   color: var(--ds-text-subtle, #44546f);
 }
+
+.pill-warn {
+  background: var(--ds-background-warning, #fff7d6);
+  color: var(--ds-text-warning, #a54800);
+}
+
+.pill-info {
+  background: var(--ds-background-information, #e9f2ff);
+  color: var(--ds-text-information, #0055cc);
+}
+
+/* ---- Page shell: tabs (Phase 1) ---------------------------------------- */
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 2px solid var(--ds-border, #dfe1e6);
+  margin: 12px 0 20px;
+  overflow-x: auto;
+}
+
+.tabs .tab {
+  background: none;
+  color: var(--ds-text-subtle, #44546f);
+  border-radius: 0;
+  padding: 8px 12px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px;
+  white-space: nowrap;
+}
+
+.tabs .tab-active {
+  color: var(--ds-text-selected, #0c66e4);
+  border-bottom-color: var(--ds-border-selected, #0c66e4);
+  font-weight: 600;
+}
+
+.section-title {
+  font-size: 20px;
+  margin: 4px 0;
+}
+
+h3.flush {
+  margin-top: 0;
+}
+
+/* Plain-text button used for "back" and Jira links. */
+button.link-button {
+  background: none;
+  color: var(--ds-link, #0c66e4);
+  padding: 0;
+  border-radius: 0;
+}
+
+button.link-button:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+/* ---- Notices --------------------------------------------------------------- */
+
+.notice {
+  border-radius: 6px;
+  padding: 12px 16px;
+  margin: 0 0 16px;
+  border-left: 4px solid;
+}
+
+.notice p {
+  margin: 0 0 4px;
+}
+
+.notice ul {
+  margin: 8px 0 12px;
+  padding-left: 20px;
+}
+
+.notice-fail {
+  background: var(--ds-background-danger, #ffeceb);
+  border-color: var(--ds-border-danger, #e2483d);
+}
+
+.notice-info {
+  background: var(--ds-background-information, #e9f2ff);
+  border-color: var(--ds-border-information, #1d7afc);
+}
+
+.notice-pass {
+  background: var(--ds-background-success, #dcfff1);
+  border-color: var(--ds-border-success, #22a06b);
+}
+
+.empty {
+  text-align: center;
+  padding: 24px 8px;
+}
+
+/* ---- Tables ---------------------------------------------------------------- */
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.results.clickable tbody tr {
+  cursor: pointer;
+}
+
+.results.clickable tbody tr:hover,
+.results.clickable tbody tr:focus {
+  background: var(--ds-background-neutral-subtle-hovered, #091e420f);
+  outline: none;
+}
+
+.results tr.row-critical td:first-child {
+  box-shadow: inset 3px 0 0 var(--ds-border-danger, #e2483d);
+}
+
+/* ---- Create form ----------------------------------------------------------- */
+
+.form {
+  max-width: 640px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 16px;
+  flex: 1;
+  min-width: 0;
+}
+
+.field label {
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--ds-text-subtle, #44546f);
+}
+
+.field input,
+.field select {
+  font: inherit;
+  padding: 6px 8px;
+  border: 2px solid var(--ds-border-input, #8590a2);
+  border-radius: 4px;
+  background: var(--ds-background-input, #ffffff);
+  color: var(--ds-text, #172b4d);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.field input:focus,
+.field select:focus {
+  border-color: var(--ds-border-focused, #388bff);
+  outline: none;
+}
+
+.field [aria-invalid='true'] {
+  border-color: var(--ds-border-danger, #e2483d);
+}
+
+.field-error {
+  color: var(--ds-text-danger, #ae2e24);
+  font-size: 12px;
+  margin: 0;
+}
+
+.field-row {
+  display: flex;
+  gap: 16px;
+}
+
+.form-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* ---- Detail view ------------------------------------------------------------ */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.tile {
+  border: 1px solid var(--ds-border, #dfe1e6);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--ds-surface-raised, #ffffff);
+}
+
+.tile-value {
+  font-size: 22px;
+  font-weight: 600;
+  margin: 2px 0;
+}
+
+.chain {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+}
+
+.chain li + li::before {
+  content: '→';
+  margin: 0 8px;
+  color: var(--ds-text-subtle, #44546f);
+}
+
+/* ---- Narrow screens (phones, Jira's side panels) ------------------------------ */
+
+@media (max-width: 640px) {
+  .page-header,
+  .card-header,
+  .field-row {
+    flex-direction: column;
+  }
+
+  .field-row {
+    gap: 0;
+  }
+
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---- What-if simulation (Phase 1 review) ----------------------------------- */
+/* Simulated results use the "discovery" (purple) tokens and a dashed border, so
+   they can never be mistaken for the live forecast. */
+
+.notice-sim {
+  background: var(--ds-background-discovery, #f3f0ff);
+  border-color: var(--ds-border-discovery, #8270db);
+  border-left-style: dashed;
+}
+
+.tiles-sim .tile {
+  border-style: dashed;
+  border-color: var(--ds-border-discovery, #8270db);
+}
+
+.pill-sim {
+  background: var(--ds-background-discovery, #f3f0ff);
+  color: var(--ds-text-discovery, #5e4db2);
+}
+
+.whatif-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.whatif-controls .field {
+  margin: 0;
+}
+
+.approx {
+  cursor: help;
+  border-bottom: 1px dotted currentColor;
+}
