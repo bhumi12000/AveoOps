@@ -50,8 +50,8 @@ const doc = (...paragraphs) => ({ type: 'doc', version: 1, content: paragraphs.f
 
 // --- Pieces ------------------------------------------------------------------------
 
-/** "AI504 VT-ABC" (whatever is known). */
-function flightLabel(view) {
+/** "AI504 VT-ABC" (whatever is known). Exported: reused by the Phase 4 Rovo actions. */
+export function flightLabel(view) {
   return [view?.flightNumber, view?.aircraft?.registration].filter(Boolean).join(' ') || view?.key || 'Turnaround';
 }
 
@@ -74,8 +74,8 @@ export function describeCause(cause) {
   return `${task}: not started on time (planned ${formatUtc(cause.plannedStart)})`;
 }
 
-/** "CAT → BOA → DOC → PSH", or "–". */
-const criticalPathText = (view) => (view?.forecast?.criticalPath?.length ? view.forecast.criticalPath.join(' → ') : '–');
+/** "CAT → BOA → DOC → PSH", or "–". Exported: reused by the Phase 4 Rovo actions. */
+export const criticalPathText = (view) => (view?.forecast?.criticalPath?.length ? view.forecast.criticalPath.join(' → ') : '–');
 
 // --- The escalation ------------------------------------------------------------------
 

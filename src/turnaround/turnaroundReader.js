@@ -14,6 +14,7 @@
  */
 import { PROPERTY_KEYS } from '../config.js';
 import { UserFacingError, buildTurnaroundView } from './model.js';
+import { computeSchedule, ScheduleError, TASK_STATES } from '../engine/schedule.js';
 
 const MINUTE_MS = 60 * 1000;
 
@@ -131,4 +132,84 @@ export async function simulateTurnaround({ key, reader, clock, simulateAt }) {
       saved: false,
     },
   };
+}
+
+/**
+ * Phase 4: "what if this task slips N more minutes from now?" Unlike
+ * `simulateTurnaround` above, this never touches Jira at all: it takes the
+ * turnaround view the caller already has (the live page's own view, or
+ * whatever a Rovo action just read) and reruns the schedule engine on it in
+ * memory. There is no `reader`, no clock and no store parameter here, so
+ * there is nothing this function could write with, by construction — the
+ * same invariant `simulateTurnaround` keeps by never being given a writer,
+ * taken one step further.
+ *
+ * It rebuilds the engine's input array from `view.tasks` rather than reading
+ * Jira again: each row's `blockedBy`, `state`, `actualStart`/`actualFinish`
+ * and `plannedDurationMin` are exactly what `buildTurnaroundView` fed the
+ * engine, and `activeDelay.expectedAt` already carries whatever constraint
+ * a real delay report is applying, so the reconstructed baseline recomputes
+ * to the SAME forecast the live view already shows (checked by the tests).
+ *
+ * @param {object} params
+ * @param {object} params.view A live turnaround view (never a `simulation`
+ *   one: what-if on a what-if is refused, same rule as the engine itself).
+ * @param {string} params.taskKey The task's work item key (e.g. "TURN-35").
+ * @param {number} params.extraMinutes How many more minutes it slips (> 0).
+ * @returns {{ task: { key: string, code: string, state: string },
+ *   before: object, after: object }} `before`/`after` are forecasts, in the
+ *   same shape as `view.forecast`.
+ */
+export function simulateTaskDelay({ view, taskKey, extraMinutes }) {
+  if (view?.simulation) throw new UserFacingError('A what-if cannot itself be simulated further.');
+  if (!view?.forecast) throw new UserFacingError(`${view?.key ?? 'This turnaround'} has no forecast to simulate from.`);
+  if (!Number.isFinite(extraMinutes) || extraMinutes <= 0) {
+    throw new UserFacingError('Say how many extra minutes, as a whole number greater than 0.');
+  }
+  const task = (view.tasks ?? []).find((row) => row.key === taskKey);
+  if (!task) throw new UserFacingError(`${taskKey} is not one of ${view.key}'s tasks.`);
+  if (task.state === TASK_STATES.done) {
+    throw new UserFacingError(`${task.code} (${task.name}) is already done; there is nothing left to delay.`);
+  }
+
+  // Exactly what buildTurnaroundView gave the engine for every task,
+  // reconstructed from the view instead of read from Jira again.
+  const tasks = view.tasks.map((row) => ({
+    id: row.key,
+    durationMin: row.plannedDurationMin,
+    predecessors: (row.blockedBy ?? []).map((blocker) => blocker.key),
+    state: row.state,
+    actualStart: row.actualStart,
+    actualFinish: row.actualFinish,
+    notBefore: row.activeDelay?.phase === 'start' ? row.activeDelay.expectedAt : null,
+    finishNotBefore: row.activeDelay?.phase === 'finish' ? row.activeDelay.expectedAt : null,
+  }));
+
+  // The hypothesis: this task happens `extraMinutes` later than it is
+  // CURRENTLY forecast to, on top of whatever is already baked into that
+  // forecast (an existing delay report, blockers, and so on).
+  const hypothetical = tasks.find((candidate) => candidate.id === taskKey);
+  const laterBy = (iso) => new Date(Date.parse(iso) + extraMinutes * MINUTE_MS).toISOString();
+  if (task.state === TASK_STATES.notStarted) hypothetical.notBefore = laterBy(task.forecastStart ?? task.plannedStart);
+  else hypothetical.finishNotBefore = laterBy(task.forecastFinish ?? task.plannedFinish);
+
+  let schedule;
+  try {
+    schedule = computeSchedule({ startAt: view.scheduledOnBlock, deadline: view.scheduledOffBlock, now: Date.parse(view.observedAt), tasks });
+  } catch (error) {
+    if (error instanceof ScheduleError) throw new UserFacingError(error.message);
+    throw error;
+  }
+  // Shaped like `view.forecast` (critical path as task codes, not keys), so
+  // a caller can compare `before` and `after` the same way either way.
+  const codeByKey = new Map(view.tasks.map((row) => [row.key, row.code]));
+  const after = {
+    computedAt: new Date(Date.parse(view.observedAt)).toISOString(),
+    predictedOffBlock: schedule.predictedEnd,
+    delayMin: schedule.delayMin,
+    criticalPath: schedule.criticalPath.map((key) => codeByKey.get(key) ?? key),
+    // No task actually changed state in this hypothesis, only its timing.
+    state: view.forecast.state,
+  };
+  return { task: { key: task.key, code: task.code, name: task.name }, before: view.forecast, after };
 }

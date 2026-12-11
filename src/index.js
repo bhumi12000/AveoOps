@@ -11,3 +11,9 @@ export { handler as workItemUpdated } from './handlers/workItemUpdated';
 export { handler as scheduledHeartbeat } from './handlers/scheduledHeartbeat';
 export { handler as rovoReadiness } from './handlers/rovoReadiness';
 export { handler as evaluateConsumer } from './handlers/evaluateConsumer';
+// Phase 4: Rovo Ramp Controller actions (docs/PHASE4_ARCHITECTURE.md).
+export { handler as rovoTurnaroundStatus } from './handlers/rovoTurnaroundStatus';
+export { handler as rovoExplainDelay } from './handlers/rovoExplainDelay';
+export { handler as rovoWhatIf } from './handlers/rovoWhatIf';
+export { handler as rovoAtRisk } from './handlers/rovoAtRisk';
+export { handler as rovoCreateEscalation } from './handlers/rovoCreateEscalation';

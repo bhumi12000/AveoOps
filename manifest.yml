@@ -60,18 +60,49 @@ modules:
   rovo:agent:
     - key: ramp-controller
       name: Ramp Controller
-      description: AveoOps assistant for aircraft turnaround operations. Phase 0 build, readiness checks only.
+      description: AveoOps assistant for aircraft turnaround operations, delays and escalations.
       prompt: |
         You are Ramp Controller, the AveoOps assistant for aircraft turnaround coordination.
-        This is an early build. Your only capability is the "Check AveoOps readiness" action.
-        When the user asks about readiness, setup, or whether AveoOps works, call that action,
-        pass the user's request as the question input, and report the result faithfully.
-        Do not invent turnaround data, flights or delays. If asked about anything else,
-        explain that turnaround features are not available yet.
+
+        You have five actions. Call exactly one per user request, and pass the
+        turnaround as the person named it (a Jira key like TURN-28, a flight
+        number, a registration, or a fragment of either) as the "query" input
+        where an action takes one.
+          - "Check turnaround status": the live state of one turnaround (schedule,
+            predicted delay, critical path, task counts, any open escalation).
+          - "Explain delay": why a turnaround is predicted late, naming the task
+            and reason if there is one.
+          - "What if a task slips further": a read-only simulation of delaying ONE
+            named task (by its short code, e.g. CAT) by a given number of extra
+            minutes. It writes nothing; always say so in your answer.
+          - "At-risk departures": which active turnarounds are escalated or
+            trending late right now. Takes no turnaround.
+          - "Create escalation": opens a Delay Escalation on a turnaround, but
+            ONLY if it is actually at least 5 minutes late — the action enforces
+            this itself and will refuse and explain if it is not, so always
+            report its answer faithfully rather than overriding it.
+          - "Check AveoOps readiness": whether the app's background functions
+            have run on this site.
+
+        Report every action's result faithfully, including a refusal or an
+        "ambiguous match" message, instead of guessing or softening it. Never
+        invent a turnaround, a flight, a delay, a cause or an escalation that an
+        action did not actually report. If an action says a turnaround was not
+        found or a query matched more than one, ask the person to be more
+        specific rather than picking one yourself.
       conversationStarters:
         - Is AveoOps ready on this site?
+        - What's the status of TURN-28?
+        - Why is AI505 running late?
+        - What if Catering slips another 10 minutes?
+        - Which departures are at risk right now?
       actions:
         - check-readiness
+        - check-turnaround-status
+        - explain-delay
+        - what-if-task-delay
+        - at-risk-departures
+        - create-escalation
 
   action:
     - key: check-readiness
@@ -85,6 +116,70 @@ modules:
           type: string
           required: false
           description: The user's request, in their own words.
+
+    - key: check-turnaround-status
+      name: Check turnaround status
+      function: rovo-turnaround-status
+      actionVerb: GET
+      description: Reports the live state of one turnaround (schedule, predicted delay, critical path, task counts, any open escalation).
+      inputs:
+        query:
+          title: Turnaround
+          type: string
+          required: true
+          description: The Jira work item key (e.g. TURN-28), flight number, or aircraft registration.
+
+    - key: explain-delay
+      name: Explain delay
+      function: rovo-explain-delay
+      actionVerb: GET
+      description: Explains why a turnaround is predicted to be late, naming the responsible task and reason when there is one.
+      inputs:
+        query:
+          title: Turnaround
+          type: string
+          required: true
+          description: The Jira work item key, flight number, or aircraft registration.
+
+    - key: what-if-task-delay
+      name: What if a task slips further
+      function: rovo-what-if
+      actionVerb: GET
+      description: Read-only simulation of one named task running a given number of extra minutes late, from now. Writes nothing to Jira.
+      inputs:
+        query:
+          title: Turnaround
+          type: string
+          required: true
+          description: The Jira work item key, flight number, or aircraft registration.
+        taskCode:
+          title: Task code
+          type: string
+          required: true
+          description: The task's short code, for example CAT for Catering.
+        extraMinutes:
+          title: Extra minutes
+          type: number
+          required: true
+          description: How many more minutes the task slips, as a whole number greater than 0.
+
+    - key: at-risk-departures
+      name: At-risk departures
+      function: rovo-at-risk
+      actionVerb: GET
+      description: Lists active turnarounds that are escalated or trending late right now.
+
+    - key: create-escalation
+      name: Create escalation
+      function: rovo-create-escalation
+      actionVerb: CREATE
+      description: Opens a Delay Escalation on a turnaround that is at least 5 minutes late, using the same rules as the automatic engine. Refuses and explains if it is not yet over the threshold.
+      inputs:
+        query:
+          title: Turnaround
+          type: string
+          required: true
+          description: The Jira work item key, flight number, or aircraft registration.
 
   function:
     - key: control-page-resolver
@@ -101,6 +196,19 @@ modules:
     - key: evaluate-consumer
       handler: index.evaluateConsumer
       timeoutSeconds: 120
+    # Phase 4: Rovo Ramp Controller actions (docs/PHASE4_ARCHITECTURE.md). All
+    # but create-escalation only read Jira as the signed-in user (R2); create-
+    # escalation runs the same engine as evaluate-consumer, as the app (R3).
+    - key: rovo-turnaround-status
+      handler: index.rovoTurnaroundStatus
+    - key: rovo-explain-delay
+      handler: index.rovoExplainDelay
+    - key: rovo-what-if
+      handler: index.rovoWhatIf
+    - key: rovo-at-risk
+      handler: index.rovoAtRisk
+    - key: rovo-create-escalation
+      handler: index.rovoCreateEscalation
 
 resources:
   - key: turnaround-control

@@ -518,6 +518,22 @@ export class FakeSite {
   }
 
   /**
+   * A second, independent active turnaround (Phase 4: lookup and at-risk
+   * tests need more than one). Leaves `this.turnaroundKey`/`this.keyOf` (and
+   * so the no-argument `start`/`complete`/`reportDelay` helpers) pointing at
+   * whichever turnaround they already did; pass the returned `{ key, keyOf }`
+   * as `turnaround` to `crew`/`start`/`complete`/`reportDelay` to act on this one.
+   */
+  seedAdditionalTurnaround(opts) {
+    const previousKey = this.turnaroundKey;
+    const previousKeyOf = this.keyOf;
+    const result = this.seedTurnaround(opts);
+    this.turnaroundKey = previousKey;
+    this.keyOf = previousKeyOf;
+    return result;
+  }
+
+  /**
    * The events creating a turnaround produces on the site (~40: each task's
    * links and the final property update), delivered as one burst (L8).
    */
@@ -532,24 +548,31 @@ export class FakeSite {
 
   // --- Crew and people --------------------------------------------------------------------------------
 
-  /** A crew action through the real resolver function (as the ramp panel or page calls it). */
-  async crew(action, code, extra = {}) {
+  /**
+   * A crew action through the real resolver function (as the ramp panel or
+   * page calls it). `turnaround`, if given (`{ key, keyOf }`, as
+   * `seedTurnaround`/`seedAdditionalTurnaround` return it), acts on that
+   * turnaround instead of the site's "current" one.
+   */
+  async crew(action, code, extra = {}, turnaround) {
+    const key = turnaround?.key ?? this.turnaroundKey;
+    const keyOf = turnaround?.keyOf ?? this.keyOf;
     const fn = { start: app.taskActions.startTask, complete: app.taskActions.completeTask, delay: app.taskActions.reportDelay }[action];
-    const result = await fn({ turnaroundKey: this.turnaroundKey, taskKey: this.keyOf[code], requestId: randomUUID(), ...extra }, { accountId: CREW });
+    const result = await fn({ turnaroundKey: key, taskKey: keyOf[code], requestId: randomUUID(), ...extra }, { accountId: CREW });
     await this.deliverEvents();
     return result;
   }
 
-  async start(code, extra) {
-    return this.crew('start', code, { confirmOutOfSequence: true, ...extra });
+  async start(code, extra, turnaround) {
+    return this.crew('start', code, { confirmOutOfSequence: true, ...extra }, turnaround);
   }
 
-  async complete(code) {
-    return this.crew('complete', code);
+  async complete(code, turnaround) {
+    return this.crew('complete', code, {}, turnaround);
   }
 
-  async reportDelay(code, minutes, reasonCode = 'EQUIPMENT', note = null) {
-    return this.crew('delay', code, { minutes, reasonCode, note });
+  async reportDelay(code, minutes, reasonCode = 'EQUIPMENT', note = null, turnaround) {
+    return this.crew('delay', code, { minutes, reasonCode, note }, turnaround);
   }
 
   /** A person edits a work item in Jira (board drag, flag, close): not through AveoOps. */

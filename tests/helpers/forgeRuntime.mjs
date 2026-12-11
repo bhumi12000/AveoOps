@@ -14,4 +14,10 @@ export const app = {
   taskActions: await import('../../src/turnaround/taskActions.js'),
   service: await import('../../src/turnaround/service.js'),
   ports: await import('../../src/lib/escalationPorts.js'),
+  // Phase 4: Rovo Ramp Controller actions.
+  rovoStatus: await import('../../src/handlers/rovoTurnaroundStatus.js'),
+  rovoExplainDelay: await import('../../src/handlers/rovoExplainDelay.js'),
+  rovoWhatIf: await import('../../src/handlers/rovoWhatIf.js'),
+  rovoAtRisk: await import('../../src/handlers/rovoAtRisk.js'),
+  rovoCreateEscalation: await import('../../src/handlers/rovoCreateEscalation.js'),
 };

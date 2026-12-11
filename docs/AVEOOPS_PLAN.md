@@ -1,6 +1,6 @@
 # AveoOps: Codegeist 2026 project plan
 
-As of 2026-12-11 · Phases 0, 1 and 2 complete · Phase 3 built (M1 to M6), deploy pending
+As of 2026-12-11 · Phases 0, 1 and 2 complete · Phase 3 deployed, L1 passed live, L1 to L12 automated · Phase 4 complete
 
 ## Summary
 
@@ -250,7 +250,7 @@ See [PHASE2_ARCHITECTURE.md](PHASE2_ARCHITECTURE.md) (design) and [PHASE2_LIVE_M
 
 ### Phase 3: Delay propagation and escalation (16 to 18 Dec)
 
-Status (11 Dec): **M1 to M6 implemented**: escalation rules, exactly-once effects, the queue, trigger and sweep, and the UI. 217 tests pass; build and lint are clean. **M7 (deploy to `development`, live checks L1 to L12) is waiting for approval of the deploy.** See [PHASE3_ARCHITECTURE.md](PHASE3_ARCHITECTURE.md), section 11, and [PHASE3_LIVE_TESTS.md](PHASE3_LIVE_TESTS.md).
+Status (11 Dec): **deployed to `development`; L1 passed live (TURN-28 / TURN-41); L1 to L12 automated offline** (`npm run test:phase3`). Two changes made after that deploy are committed (2d7d647) and need a redeploy if not done since: stale turnarounds get no more "delay growing" comments (a bug the automated L9 found), and at most one "delay growing" comment per 15 min (option C). Remaining live checks are read-only. See [PHASE3_ARCHITECTURE.md](PHASE3_ARCHITECTURE.md), section 11, [PHASE3_LIVE_TESTS.md](PHASE3_LIVE_TESTS.md) and [PHASE3_TEST_AUTOMATION.md](PHASE3_TEST_AUTOMATION.md).
 
 - **Objective:** the system acts without being asked.
 - **Work:** recompute on every task update; threshold rules create a Delay Escalation, comment and flag; the scheduled check flags tasks not started on time; delay reason codes.
@@ -258,6 +258,8 @@ Status (11 Dec): **M1 to M6 implemented**: escalation rules, exactly-once effect
 - **Depends on:** Phase 1; runs in parallel with the end of Phase 2.
 
 ### Phase 4: Rovo Ramp Controller (17 to 19 Dec)
+
+Status (11 Dec): **complete.** Deployed to `development`; all seven live checks passed (P4-01 to P4-07). Five actions on the existing Ramp Controller agent: turnaround status, explain delay, what-if (one task slips N more minutes), at-risk departures, and create escalation. Reads run as the signed-in user; create escalation reuses the Phase 3 engine as the app and refuses below the 5-minute threshold. No new scopes. 296 tests pass. See [PHASE4_ARCHITECTURE.md](PHASE4_ARCHITECTURE.md).
 
 - **Objective:** an agent that investigates and acts.
 - **Work:** actions for turnaround status, explain delay, what-if (delay task X by N minutes), at-risk departures and create escalation; agent instructions and conversation starters.
