@@ -42,6 +42,56 @@ import {
 } from '../lib/format';
 import StatusPill, { JiraStatusPill } from '../components/StatusPill';
 
+/**
+ * Phase 3: the escalation banner. Shown while a Delay Escalation is open,
+ * and for problems AveoOps could not solve by itself (for example Jira
+ * refusing to create the escalation).
+ *
+ * @param {{ escalation: object|null|undefined }} props
+ */
+function EscalationBanner({ escalation }) {
+  if (!escalation) return null;
+  const { escalated, status, escalationKey, openedAt, delayMin, turnaroundFlagged, waitingToWrite, problems } = escalation;
+  return (
+    <>
+      {escalated && status === 'over' && (
+        <div className="notice notice-fail escalation-banner" role="status">
+          <p>
+            <strong>Delay Escalation {escalationKey ? <JiraLink issueKey={escalationKey} /> : '(being created)'} open</strong>
+            {openedAt ? ` since ${formatTime(openedAt)}` : ''}, predicted off-block {describeDelay(delayMin).text}.
+            {turnaroundFlagged ? ' The turnaround is flagged in Jira.' : ''}
+          </p>
+          <p className="small">
+            AveoOps comments on the escalation each time the delay grows by another 5 min, and when it drops back under 5 min. The duty manager
+            closes it in Jira.
+          </p>
+        </div>
+      )}
+      {escalated && status === 'within' && (
+        <div className="notice notice-pass escalation-banner" role="status">
+          <strong>Back within threshold.</strong> Delay Escalation {escalationKey ? <JiraLink issueKey={escalationKey} /> : ''} stays open until
+          someone closes it in Jira; predicted off-block {describeDelay(delayMin).text}.
+        </div>
+      )}
+      {waitingToWrite > 0 && problems.length === 0 && (
+        <p className="muted small">AveoOps is still writing {waitingToWrite === 1 ? 'an escalation update' : `${waitingToWrite} escalation updates`} to Jira.</p>
+      )}
+      {problems.length > 0 && (
+        <div className="notice notice-warn">
+          <p>
+            <strong>AveoOps could not update Jira for this turnaround.</strong> It keeps retrying every few minutes.
+          </p>
+          {problems.map((problem) => (
+            <p className="small" key={`${problem.at}-${problem.message}`}>
+              {problem.message}
+            </p>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 /** Quick what-if steps offered as buttons, in minutes from now. */
 const WHAT_IF_STEPS = [10, 20, 30];
 
@@ -456,6 +506,9 @@ export default function TurnaroundDetail({ turnaroundKey, created, onBack }) {
             />
             <Tile label={simLabel('Turnaround')} value={STATE_LABELS[view.state] ?? view.state} note={<JiraStatusPill status={view.jiraStatus} />} />
           </div>
+
+          {/* Phase 3: the live escalation state (never part of a what-if). */}
+          {!simulation && <EscalationBanner escalation={state.view?.escalation} />}
 
           {view.forecastError && <div className="notice notice-fail">Forecast unavailable: {view.forecastError}</div>}
           {view.warnings.length > 0 && (

@@ -1,6 +1,6 @@
 # AveoOps: Codegeist 2026 project plan
 
-As of 2026-12-11 · Phase 0 and Phase 1 complete · Phase 2 in live testing (one fix pending redeploy)
+As of 2026-12-11 · Phases 0, 1 and 2 complete · Phase 3 built (M1 to M6), deploy pending
 
 ## Summary
 
@@ -235,7 +235,7 @@ Status (11 Dec): **complete.** Deployed to `development` and verified live: TURN
 
 ### Phase 2: Live Dependency Map and team updates (13 to 16 Dec)
 
-Status (11 Dec): **in live testing on `development`.** M1 to M8 are built: the SVG Live Dependency Map, the task action drawer (Start with backdating, Complete, Report delay), recorded actual times, automatic refresh, and the ramp-team `jira:issueContext` panel. No new Forge scopes are needed. Live test 6 (duplicate delay protection) failed on TURN-25: the same delay submitted twice was recorded twice with two Jira comments. The fix (content-based duplicate detection) is implemented locally with regression tests; all 120 automated tests, the UI build, the bundle check and `forge lint` pass. It is not yet redeployed. Decisions:
+Status (11 Dec): **complete.** Deployed to `development` and passed live testing. Built: the SVG Live Dependency Map, the task action drawer (Start with backdating, Complete, Report delay), recorded actual times, automatic refresh, and the ramp-team `jira:issueContext` panel. No new Forge scopes were needed. Live test 6 (duplicate delay protection) failed first; it passed after the fix (content-based duplicate detection) was redeployed. All 120 automated tests pass. Decisions:
 - crews can backdate Start by 2, 5 or 10 min, computed on the server;
 - starting before blockers finish needs confirmation, and the override is recorded;
 - one Jira comment per delay report;
@@ -249,6 +249,8 @@ See [PHASE2_ARCHITECTURE.md](PHASE2_ARCHITECTURE.md) (design) and [PHASE2_LIVE_M
 - **Depends on:** Phase 1.
 
 ### Phase 3: Delay propagation and escalation (16 to 18 Dec)
+
+Status (11 Dec): **M1 to M6 implemented**: escalation rules, exactly-once effects, the queue, trigger and sweep, and the UI. 217 tests pass; build and lint are clean. **M7 (deploy to `development`, live checks L1 to L12) is waiting for approval of the deploy.** See [PHASE3_ARCHITECTURE.md](PHASE3_ARCHITECTURE.md), section 11, and [PHASE3_LIVE_TESTS.md](PHASE3_LIVE_TESTS.md).
 
 - **Objective:** the system acts without being asked.
 - **Work:** recompute on every task update; threshold rules create a Delay Escalation, comment and flag; the scheduled check flags tasks not started on time; delay reason codes.

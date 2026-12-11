@@ -5,7 +5,8 @@
   "scripts": {
     "build:ui": "npm --prefix static/turnaround-control run build",
     "install:ui": "npm --prefix static/turnaround-control install",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"tests/*.test.mjs\""
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning --test \"tests/*.test.mjs\"",
+    "test:phase3": "node scripts/phase3-report.mjs"
   },
   "dependencies": {
     "@forge/api": "^8.6.0",

@@ -4,7 +4,9 @@
  *   - a solid part for what already happened (done, or running until now);
  *   - a lighter, dashed part for what is still forecast;
  *   - a red outline when the task is on the critical path;
- *   - a small "!" when the crew reported a delay.
+ *   - a small "!" when the crew reported a delay;
+ *   - a small flag when AveoOps flagged the task in Jira (Phase 3: not
+ *     started on time).
  *
  * It is a keyboard-focusable button: Enter or Space selects it, which opens
  * the task's actions below the map.
@@ -19,7 +21,8 @@ export default function TaskBar({ bar, task, selected, onSelect }) {
   const label =
     `${task.code} ${task.name}, ${STATE_LABELS[task.state] ?? task.state}, ` +
     `forecast ${formatTime(task.forecastStart)} to ${formatTime(task.forecastFinish)}` +
-    `${task.critical ? ', critical path' : ''}${task.flags.includes('delayReported') ? ', delay reported' : ''}`;
+    `${task.critical ? ', critical path' : ''}${task.flags.includes('delayReported') ? ', delay reported' : ''}` +
+    `${task.flags.includes('flaggedByAveoOps') ? ', flagged in Jira: not started on time' : ''}`;
   // The hit area spans both the forecast bar and the planned (ghost) bar.
   const hitLeft = Math.min(bar.startX, bar.ghost?.x ?? bar.startX) - 4;
   const hitRight = Math.max(bar.endX, bar.ghost ? bar.ghost.x + bar.ghost.width : bar.endX) + 4;
@@ -53,6 +56,13 @@ export default function TaskBar({ bar, task, selected, onSelect }) {
           <text y="4" textAnchor="middle">
             !
           </text>
+        </g>
+      )}
+      {task.flags.includes('flaggedByAveoOps') && (
+        // A small pennant left of the bar: the Jira Flagged marker.
+        <g className="map-flag-badge" transform={`translate(${bar.startX - 12}, ${bar.y - 1})`}>
+          <line x1="0" y1="0" x2="0" y2={bar.height + 2} />
+          <path d={`M0 0 L8 3 L0 6 Z`} />
         </g>
       )}
     </g>

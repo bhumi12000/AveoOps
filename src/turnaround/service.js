@@ -29,10 +29,21 @@ import { detectJiraSetup } from './jiraSetup';
 import { getAircraft } from './assetsAircraft';
 import { jiraRequest, mapWithConcurrency } from './jiraClient';
 import { refreshTurnaround, simulateTurnaround } from './turnaroundReader';
-import { PROPERTY_KEYS, FORECAST_KEY_PREFIX, REVISION_KEY_PREFIX, TURN_PROJECT_KEY, TURNAROUND_WORK_ITEM_TYPE } from '../config';
+import { summarizeEscalationState } from '../escalation/summary';
+import {
+  PROPERTY_KEYS,
+  FORECAST_KEY_PREFIX,
+  REVISION_KEY_PREFIX,
+  TURN_PROJECT_KEY,
+  TURNAROUND_WORK_ITEM_TYPE,
+  ESCALATION_KEY_PREFIXES,
+} from '../config';
 
 /** Issue-link calls in flight at once while creating a turnaround. */
 const LINK_CONCURRENCY = 4;
+
+/** Keys per KVS batch read of escalation states. */
+const KVS_BATCH_SIZE = 20;
 
 /** Most turnarounds shown in the list. */
 const LIST_LIMIT = 50;
@@ -55,14 +66,35 @@ const TASK_PROPERTIES = [PROPERTY_KEYS.task, PROPERTY_KEYS.taskOps];
 const FALLBACK_READ_CONCURRENCY = 4;
 
 /**
+ * Options shared by the task readers. Phase 1 and 2 use the defaults (as the
+ * signed-in user, the standard fields). Phase 3's background evaluation reads
+ * as the app (there is no user) and also asks for the Flagged field and the
+ * `aveoops-flag` marker.
+ *
+ * @typedef {object} ReadOptions
+ * @property {'user'|'app'} [identity]
+ * @property {string[]} [extraFields]
+ * @property {string[]} [extraProperties]
+ */
+
+/** The fields and properties a task read asks for, with any extras. */
+const taskReadShape = ({ extraFields = [], extraProperties = [] } = {}) => ({
+  fields: [...TASK_FIELDS, ...extraFields],
+  properties: [...TASK_PROPERTIES, ...extraProperties],
+});
+
+/**
  * Reads one task work item directly (strongly consistent, unlike search).
  * @param {string} key
+ * @param {ReadOptions} [options]
  */
-export async function readTaskIssue(key) {
+export async function readTaskIssue(key, options = {}) {
   assertIssueKey(key);
+  const { fields, properties } = taskReadShape(options);
   return jiraRequest({
     label: `Read ${key}`,
-    path: route`/rest/api/3/issue/${key}?fields=${TASK_FIELDS.join(',')}&properties=${TASK_PROPERTIES.join(',')}`,
+    identity: options.identity ?? 'user',
+    path: route`/rest/api/3/issue/${key}?fields=${fields.join(',')}&properties=${properties.join(',')}`,
   });
 }
 
@@ -78,19 +110,22 @@ export async function readTaskIssue(key) {
  *
  * @param {Array<{key: string, id: string}>} refs
  * @param {string} label
+ * @param {ReadOptions} [options]
  */
-export async function readTaskIssues(refs, label) {
+export async function readTaskIssues(refs, label, options = {}) {
   if (refs.length === 0) return [];
   refs.forEach((ref) => assertIssueKey(ref.key));
+  const { fields, properties } = taskReadShape(options);
   try {
     const data = await jiraRequest({
       label,
       method: 'POST',
+      identity: options.identity ?? 'user',
       path: route`/rest/api/3/search/jql`,
       body: {
         jql: `key in (${refs.map((ref) => ref.key).join(', ')})`,
-        fields: TASK_FIELDS,
-        properties: TASK_PROPERTIES,
+        fields,
+        properties,
         maxResults: 100,
         reconcileIssues: refs.map((ref) => Number(ref.id)).filter(Number.isFinite),
       },
@@ -99,7 +134,7 @@ export async function readTaskIssues(refs, label) {
   } catch (error) {
     if (error.details?.status !== 400) throw error;
     // One of the keys is gone (or hidden from this user): read them one by one.
-    const results = await mapWithConcurrency(refs, FALLBACK_READ_CONCURRENCY, (ref) => readTaskIssue(ref.key));
+    const results = await mapWithConcurrency(refs, FALLBACK_READ_CONCURRENCY, (ref) => readTaskIssue(ref.key, options));
     const failure = results.find((result) => result.status === 'rejected' && result.reason?.details?.status !== 404);
     if (failure) throw failure.reason;
     return results.filter((result) => result.status === 'fulfilled').map((result) => result.value);
@@ -114,13 +149,16 @@ const forecastSignature = (forecast) =>
  * Saves the latest forecast so lists (and later, Rovo) need not recompute it.
  * With the page polling, most refreshes produce the same forecast, so it is
  * only written when it actually changed.
+ *
+ * @returns {Promise<boolean>} True when the cached forecast changed.
  */
-async function cacheForecast(key, forecast) {
-  if (!forecast) return;
+export async function cacheForecast(key, forecast) {
+  if (!forecast) return false;
   const storageKey = `${FORECAST_KEY_PREFIX}${key}`;
   const previous = await kvs.get(storageKey);
-  if (previous && forecastSignature(previous) === forecastSignature(forecast)) return;
+  if (previous && forecastSignature(previous) === forecastSignature(forecast)) return false;
   await kvs.set(storageKey, forecast);
+  return true;
 }
 
 /**
@@ -391,9 +429,50 @@ export async function listTurnarounds() {
     const { successfulKeys } = await kvs.batchGet(items.map((item) => ({ key: `${FORECAST_KEY_PREFIX}${item.key}` })));
     const forecastByKey = new Map(successfulKeys.map((entry) => [entry.key.slice(FORECAST_KEY_PREFIX.length), entry.value]));
     for (const item of items) item.forecast = forecastByKey.get(item.key) ?? null;
+
+    // Phase 3: the escalation state of each turnaround, for the "Escalated" pill.
+    const escalations = await readEscalationSummaries(items.map((item) => item.key));
+    for (const item of items) item.escalation = escalations.get(item.key) ?? null;
   }
 
   return { items, limit: LIST_LIMIT };
+}
+
+/**
+ * Reads the Phase 3 escalation state of several turnarounds from KVS and
+ * reduces each to what the page shows (src/escalation/summary.js).
+ *
+ * @param {string[]} keys Turnaround keys.
+ * @returns {Promise<Map<string, object>>}
+ */
+export async function readEscalationSummaries(keys) {
+  const result = new Map();
+  if (keys.length === 0) return result;
+  const prefix = ESCALATION_KEY_PREFIXES.state;
+  // KVS batch reads take a limited number of keys per call, so read in chunks.
+  for (let start = 0; start < keys.length; start += KVS_BATCH_SIZE) {
+    const chunk = keys.slice(start, start + KVS_BATCH_SIZE);
+    const { successfulKeys } = await kvs.batchGet(chunk.map((key) => ({ key: `${prefix}${key}` })));
+    for (const entry of successfulKeys) {
+      const key = entry.key.slice(prefix.length);
+      const summary = summarizeEscalationState(entry.value, key);
+      if (summary) result.set(key, summary);
+    }
+  }
+  return result;
+}
+
+/**
+ * Marks the tasks AveoOps flagged in Jira (Phase 3) with the row flag
+ * `flaggedByAveoOps`, so the table and the map show them like any other flag.
+ */
+function withAveoOpsFlags(view, escalation) {
+  const flagged = new Set((escalation?.flaggedTasks ?? []).map((flag) => flag.key));
+  if (flagged.size === 0) return view;
+  return {
+    ...view,
+    tasks: view.tasks.map((task) => (flagged.has(task.key) ? { ...task, flags: [...task.flags, 'flaggedByAveoOps'] } : task)),
+  };
 }
 
 /**
@@ -428,7 +507,10 @@ export async function getTurnaround(key) {
   // rather than missing the change.
   const revision = await getTurnaroundRevision(key);
   const view = await refreshTurnaround({ key, reader: jiraReader, forecastStore, clock: Date.now });
-  return { ...view, revision };
+  // Phase 3: the escalation banner and flag markers come from the state the
+  // background evaluation saved (a KVS read, no extra Jira call).
+  const escalation = (await readEscalationSummaries([key])).get(key) ?? null;
+  return { ...withAveoOpsFlags(view, escalation), revision, escalation };
 }
 
 /**

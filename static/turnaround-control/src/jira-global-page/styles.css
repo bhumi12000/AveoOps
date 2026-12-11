@@ -884,3 +884,23 @@ button.big {
     width: 100%;
   }
 }
+
+/* ---- Phase 3: escalation ---------------------------------------------------- */
+
+.escalation-banner p {
+  margin: 0 0 4px;
+}
+
+.escalation-banner p:last-child {
+  margin-bottom: 0;
+}
+
+/* The Jira "Flagged" marker on a map bar: a small red pennant. */
+.map-flag-badge line {
+  stroke: var(--ds-icon-danger, #c9372c);
+  stroke-width: 1.5;
+}
+
+.map-flag-badge path {
+  fill: var(--ds-icon-danger, #c9372c);
+}

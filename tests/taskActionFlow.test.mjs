@@ -489,3 +489,25 @@ test('a failed change token or reload never fails a saved action', async () => {
   assert.equal(result.warnings[0].code, 'REFRESH');
   assert.ok(jira.ops('CHK').actualStart);
 });
+
+// --- Phase 3: a crew action asks for an escalation evaluation ---------------------------
+
+test('Phase 3: an applied action queues one escalation evaluation; a no-op queues none', async () => {
+  const jira = fakeJira({ done: READY_FOR_FUEL });
+  const requested = [];
+  jira.ports.requestEvaluation = async (key) => requested.push(key);
+  await act(jira, 'start', 'FUE');
+  assert.deepEqual(requested, ['TURN-2']);
+  await act(jira, 'start', 'FUE'); // replay: nothing changed
+  assert.deepEqual(requested, ['TURN-2']);
+});
+
+test('Phase 3: a failed evaluation push never fails the crew action (the trigger and sweep catch up)', async () => {
+  const jira = fakeJira({ done: READY_FOR_FUEL });
+  jira.ports.requestEvaluation = async () => {
+    throw new Error('queue unavailable');
+  };
+  const result = await act(jira, 'start', 'FUE');
+  assert.equal(result.outcome, 'applied');
+  assert.deepEqual(result.warnings, []);
+});

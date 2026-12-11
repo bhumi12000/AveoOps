@@ -244,6 +244,12 @@ function TaskPanel() {
           <Heading as="h3">{`${task.code} · ${task.name}`}</Heading>
           <Lozenge appearance={STATE_APPEARANCE[task.state] ?? 'default'}>{STATE_LABELS[task.state] ?? task.state}</Lozenge>
           {task.critical && <Lozenge appearance="removed">Critical</Lozenge>}
+          {/* Phase 3: the turnaround has an open Delay Escalation. */}
+          {turnaround.escalation?.escalated && (
+            <Lozenge appearance={turnaround.escalation.status === 'over' ? 'removed' : 'moved'}>
+              {turnaround.escalation.status === 'over' ? 'Escalated' : 'Escalated, back within'}
+            </Lozenge>
+          )}
         </Inline>
         <Text>
           {turnaround.flightNumber} · {turnaround.registration ?? ''} · Stand {turnaround.stand} · {turnaround.key}
@@ -266,6 +272,12 @@ function TaskPanel() {
         <Fact label="Waits for">{task.blockedBy.length === 0 ? 'Nothing (first task)' : task.blockedBy.map((blocker) => blocker.code).join(', ')}</Fact>
       </Box>
 
+      {/* Phase 3: AveoOps set Jira's Flagged on this task (not started 5 min after its plan). */}
+      {data.aveoOpsFlag && task.state === 'notStarted' && (
+        <SectionMessage appearance="warning" title="Flagged by AveoOps: not started on time">
+          <Text>Planned to start at {formatTime(task.plannedStart)}. The flag is removed when the task starts.</Text>
+        </SectionMessage>
+      )}
       {task.outOfSequenceOverride && (
         <SectionMessage appearance="warning">
           <Text>

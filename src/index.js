@@ -10,3 +10,4 @@ export { handler as queueConsumer } from './handlers/queueConsumer';
 export { handler as workItemUpdated } from './handlers/workItemUpdated';
 export { handler as scheduledHeartbeat } from './handlers/scheduledHeartbeat';
 export { handler as rovoReadiness } from './handlers/rovoReadiness';
+export { handler as evaluateConsumer } from './handlers/evaluateConsumer';

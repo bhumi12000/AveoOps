@@ -1,6 +1,6 @@
 # AveoOps Phase 2: Live Dependency Map and team updates
 
-As of 2026-12-11 · Status: **in live testing on `development`.** Live test 6 (duplicate delay protection) failed; the fix is in section 6, implemented locally and not yet redeployed. Nothing has been committed or pushed.
+As of 2026-12-11 · Status: **complete. Phase 2 passed live testing on `development`.** Live test 6 (duplicate delay protection) failed on the first run; the fix in section 6 was redeployed and passed the re-test. Not yet committed.
 
 Design and decisions: [PHASE2_ARCHITECTURE.md](PHASE2_ARCHITECTURE.md). Section 12 of that document lists where the code differs from the design.
 
@@ -64,9 +64,9 @@ Because no scopes changed, a deploy is enough; `forge install --upgrade` is not 
 | `mapLayout.test.mjs` | 9 | Range, row order, bars, edges, markers, narrow mode |
 | `polling.test.mjs` | 8 | No overlapping requests, change-token logic, backoff and recovery, pauses, completed mode |
 
-### 3.2 Live checks on `development` (pending approval)
+### 3.2 Live checks on `development` (2026-12-11)
 
-Checks L1 to L13 in [PHASE2_ARCHITECTURE.md §11.2](PHASE2_ARCHITECTURE.md) need a deploy. Most of them also need a fresh turnaround created through the app (blocker B3), which writes Jira data. Both need approval first.
+The team deployed Phase 2 to `development` and ran the live tests. All passed except test 6 (duplicate delay protection) on the first run. Section 6 describes that failure and its fix. After the fix was redeployed, the team reported Phase 2 as passed.
 
 ## 4. Final architecture and regression review
 
@@ -139,15 +139,19 @@ With the fix disabled, the four duplicate tests fail (reproducing the live failu
 
 Jira properties have no conditional update (architecture §5.2 item 5). If two identical reports are written within the few milliseconds between one request's re-read and its PUT, the later PUT can overwrite the earlier entry, although each has posted its comment. This needs near-simultaneous submissions from two devices. A possible follow-up is read-after-write verification: re-read after the PUT and re-merge if the other entry is missing.
 
-### Re-test after redeploy
+### Re-test after redeploy (2026-12-11, passed)
 
-1. On a waiting task, report *Staff not available*, 10 min, and submit the same report again. The second shows "already reported", Delay reports stays at (1), and Jira has one comment.
-2. Report *Staff not available*, 15 min. It is accepted as a new report with a second comment.
-3. TURN-25 already holds the duplicate from the failed run; the fix does not remove it. Leave it as evidence, or delete the extra comment by hand if wanted.
+| Check | Result |
+| --- | --- |
+| First report saved | ✅ |
+| Second identical report detected | ✅ |
+| Duplicate warning displayed | ✅ |
+| Existing reporter identified | ✅ |
+| Existing report count unchanged | ✅ |
+| No additional Jira comment | ✅ |
 
-## 7. Next steps (need approval)
+TURN-25 still holds the duplicate comment from the failed first run; the fix does not remove existing data.
 
-1. Deploy to `development`: run `npm run build:ui`, then `forge deploy --non-interactive -e development`.
-2. Create a fresh turnaround through the app for a "now" schedule. This writes Jira data.
-3. Run L1 to L13 and record the results here.
-4. Commit the Phase 2 work.
+## 7. Phase 2 sign-off
+
+Phase 2 is complete: built, tested automatically (120 tests), deployed to `development` and passed live testing. Still open: committing the Phase 2 work. Next: [Phase 3 architecture](PHASE3_ARCHITECTURE.md).

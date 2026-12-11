@@ -51,6 +51,7 @@ import {
  * @property {(commentId: string) => Promise<object|null>} getDelayCommentProperty Value of `aveoops-delay`, or null.
  * @property {(key: string, body: object, property: object) => Promise<{id: string}>} addComment
  * @property {(turnaroundKey: string) => Promise<string>} bumpRevision
+ * @property {(turnaroundKey: string) => Promise<unknown>} [requestEvaluation] Phase 3: queue an escalation evaluation.
  * @property {(turnaroundKey: string) => Promise<object>} refreshTurnaround The live view (and cache).
  * @property {(message: string, error?: unknown) => void} [logWarning]
  */
@@ -238,6 +239,14 @@ async function run({ action, payload, context, ports, clock }) {
     } catch (error) {
       // Pages still pick the change up on their 30-second full refresh.
       ports.logWarning?.(`Writing the change token for ${turnaroundKey} failed`, error);
+    }
+    // Phase 3: have the escalation rules look at the new situation now, rather
+    // than waiting for the Jira event or the 5-minute sweep (which still catch up
+    // if this push fails).
+    try {
+      await ports.requestEvaluation?.(turnaroundKey);
+    } catch (error) {
+      ports.logWarning?.(`Queueing the escalation evaluation of ${turnaroundKey} failed`, error);
     }
   }
   let view = null;

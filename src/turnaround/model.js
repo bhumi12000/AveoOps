@@ -498,6 +498,9 @@ export function taskSnapshot(issue, siblings = []) {
 /** A task more than this late against its plan is flagged in the UI. */
 const LATE_GRACE_MS = MINUTE_MS;
 
+/** Milliseconds (or null) as an ISO 8601 string (or null). */
+const toIsoOrNull = (ms) => (ms === null || !Number.isFinite(ms) ? null : new Date(ms).toISOString());
+
 /**
  * Builds everything the detail view needs from the work items read from Jira:
  * the task rows, the live forecast (engine run with `now`), and the overall
@@ -582,6 +585,10 @@ export function buildTurnaroundView({ key, parentIssue, data, taskIssues, now, o
       summary: issue.fields?.summary ?? '',
       status: { name: issue.fields?.status?.name ?? 'Unknown', category: issue.fields?.status?.statusCategory?.key ?? 'new' },
       state: task.state,
+      // When Jira last moved the task between To Do / In Progress / Done (ISO,
+      // or null). Phase 3 uses it to tell one "waiting to start" period from
+      // the next, for example after a task is reopened.
+      statusChangedAt: toIsoOrNull(parseJiraDateTime(issue.fields?.statuscategorychangedate)),
       plannedDurationMin: taskData.plannedDurationMin,
       plannedStart: taskData.plannedStart,
       plannedFinish: taskData.plannedFinish,

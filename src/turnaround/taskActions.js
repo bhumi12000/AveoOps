@@ -14,6 +14,7 @@ import { jiraRequest } from './jiraClient';
 import { runTaskAction } from './taskActionFlow';
 import { taskActionOptions, TASK_ACTIONS } from './taskOps';
 import { UserFacingError } from './errors';
+import { requestEvaluation } from '../lib/escalationPorts';
 import {
   assertIssueKey,
   bumpTurnaroundRevision,
@@ -95,6 +96,8 @@ const forgePorts = Object.freeze({
     }),
 
   bumpRevision: (turnaroundKey) => bumpTurnaroundRevision(turnaroundKey),
+  // Phase 3: no delay, so an escalation follows the crew's report within seconds.
+  requestEvaluation: (turnaroundKey) => requestEvaluation(turnaroundKey, 'action', { delaySeconds: 0 }),
   refreshTurnaround: (turnaroundKey) => getTurnaround(turnaroundKey),
   logWarning: (message, error) => console.warn(message, error?.message ?? error),
 });
@@ -146,7 +149,13 @@ export async function getTaskContext(taskKey) {
       scheduledOffBlock: view.scheduledOffBlock,
       forecast: view.forecast,
       state: view.state,
+      // Phase 3: is the turnaround escalated (banner in the panel)?
+      escalation: view.escalation
+        ? { escalated: view.escalation.escalated, status: view.escalation.status, escalationKey: view.escalation.escalationKey }
+        : null,
     },
+    // Phase 3: "Flagged by AveoOps: not started on time" on this task.
+    aveoOpsFlag: view.escalation?.flaggedTasks?.find((flag) => flag.key === taskKey) ?? null,
     observedAt: view.observedAt,
     options: taskActionOptions(),
   };

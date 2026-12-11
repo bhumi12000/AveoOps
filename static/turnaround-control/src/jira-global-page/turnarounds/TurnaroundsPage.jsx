@@ -119,6 +119,16 @@ function TurnaroundList({ items, onOpen }) {
                 </td>
                 <td>
                   <JiraStatusPill status={item.jiraStatus} />
+                  {item.escalation?.escalated && (
+                    <>
+                      {' '}
+                      <span title={item.escalation.escalationKey ? `Delay Escalation ${item.escalation.escalationKey}` : 'Delay Escalation'}>
+                        <StatusPill state={item.escalation.status === 'over' ? 'fail' : 'warn'}>
+                          {item.escalation.status === 'over' ? 'Escalated' : 'Escalated, back within'}
+                        </StatusPill>
+                      </span>
+                    </>
+                  )}
                 </td>
               </tr>
             );

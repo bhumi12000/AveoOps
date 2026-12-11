@@ -86,6 +86,46 @@ export const AIRCRAFT_OBJECT_TYPE = 'Aircraft';
 /** Key of the Forge async-events queue declared in manifest.yml (consumer module). */
 export const READINESS_QUEUE_KEY = 'aveoops-readiness';
 
+// --- Phase 3: delay escalation (docs/PHASE3_ARCHITECTURE.md) ------------------------------
+
+/** Queue that runs one escalation evaluation per event (consumer `evaluate-consumer`). */
+export const EVALUATE_QUEUE_KEY = 'aveoops-evaluate';
+
+/** The work item type of an escalation (names as shown in Jira). */
+export const ESCALATION_WORK_ITEM_TYPE = 'Delay Escalation';
+
+/** Link type from an escalation to its turnaround. Travels in the create request (design 5.3). */
+export const ESCALATION_LINK_TYPE = 'Relates';
+
+/** Label on every escalation AveoOps creates, and the label marking a closed duplicate. */
+export const ESCALATION_LABEL = 'aveoops';
+export const DUPLICATE_LABEL = 'aveoops-duplicate';
+
+/** Jira's Flagged field is found by this name (its id differs per site), and set to this option. */
+export const FLAGGED_FIELD_NAME = 'Flagged';
+export const FLAGGED_OPTION = 'Impediment';
+
+/** Phase 3 entity property keys: the proof stored with each write (design 5.2.1). */
+export const ESCALATION_PROPERTY_KEYS = {
+  escalation: 'aveoops-escalation',
+  effect: 'aveoops-effect',
+  flag: 'aveoops-flag',
+};
+
+/**
+ * Forge KVS key prefixes used by Phase 3. KVS keys may only contain letters,
+ * digits and `:._-#` and spaces, so effect ids (which use `/`) are encoded
+ * by src/escalation/ledger.js before they become keys.
+ */
+export const ESCALATION_KEY_PREFIXES = {
+  state: 'esc:',
+  ledger: 'fx:',
+  lease: 'lease:',
+  dirty: 'dirty:',
+  pending: 'pending:',
+  config: 'cfg:escalation',
+};
+
 /**
  * Forge Key-Value Storage keys where background functions leave "I ran" markers.
  * Background functions (triggers, queue consumers, Rovo actions) cannot reply to

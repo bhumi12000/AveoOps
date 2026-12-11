@@ -30,8 +30,15 @@ modules:
     - key: readiness-consumer
       queue: aveoops-readiness
       function: queue-consumer
+    # Phase 3: one escalation evaluation per event (crew action, Jira edit, sweep).
+    - key: evaluate-queue-consumer
+      queue: aveoops-evaluate
+      function: evaluate-consumer
 
   # Product trigger: fires when any Jira work item is updated. ignoreSelf skips the app's own edits.
+  # Phase 3: queues an escalation evaluation when a TURN task, turnaround or escalation changes.
+  # The expression drops other projects before the function runs; the handler checks again in
+  # code, and onError lets events through (logged) if the expression ever fails (design B2).
   trigger:
     - key: work-item-updated-trigger
       function: work-item-updated
@@ -39,8 +46,11 @@ modules:
         - avi:jira:updated:issue
       filter:
         ignoreSelf: true
+        expression: event.issue.fields?.project?.key == 'TURN'
+        onError: RECEIVE_AND_LOG
 
   # Scheduled trigger: fiveMinute is the shortest interval Forge allows.
+  # Phase 3: also the escalation sweep (queues every active turnaround).
   scheduledTrigger:
     - key: readiness-heartbeat
       function: scheduled-heartbeat
@@ -87,6 +97,10 @@ modules:
       handler: index.scheduledHeartbeat
     - key: rovo-readiness
       handler: index.rovoReadiness
+    # Phase 3: 120 s, shorter than the 150 s lease, so a run can never outlive its lease.
+    - key: evaluate-consumer
+      handler: index.evaluateConsumer
+      timeoutSeconds: 120
 
 resources:
   - key: turnaround-control

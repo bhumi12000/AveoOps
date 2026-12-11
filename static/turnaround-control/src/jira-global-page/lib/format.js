@@ -68,6 +68,7 @@ export const FLAG_LABELS = {
   outOfSequence: 'Started before blockers finished',
   outOfSequenceConfirmed: 'Started out of sequence (confirmed)',
   delayReported: 'Delay reported',
+  flaggedByAveoOps: 'Flagged: not started on time',
 };
 
 /** Short explanations shown when hovering over a flag. */
@@ -78,6 +79,8 @@ export const FLAG_HINTS = {
   outOfSequence: 'Moved on in Jira while a task that blocks it is not Done. The forecast trusts the Jira status.',
   outOfSequenceConfirmed: 'Someone confirmed starting this task while a task that blocks it was not Done. Kept as a record.',
   delayReported: 'The crew reported a delay; the forecast holds the task back until the expected time.',
+  flaggedByAveoOps:
+    'AveoOps flagged this work item in Jira because it had not started 5 min after its planned start. The flag is removed when it starts.',
 };
 
 /**
