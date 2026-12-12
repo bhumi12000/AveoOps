@@ -30,6 +30,7 @@ import { getAircraft } from './assetsAircraft';
 import { jiraRequest, mapWithConcurrency } from './jiraClient';
 import { refreshTurnaround, simulateTurnaround } from './turnaroundReader';
 import { summarizeEscalationState } from '../escalation/summary';
+import { overviewGroup, summarizeOverview } from './overview';
 import {
   PROPERTY_KEYS,
   FORECAST_KEY_PREFIX,
@@ -435,7 +436,11 @@ export async function listTurnarounds() {
     for (const item of items) item.escalation = escalations.get(item.key) ?? null;
   }
 
-  return { items, limit: LIST_LIMIT };
+  // Phase 5: the operations overview (src/turnaround/overview.js), computed
+  // here once so the page and the Rovo at-risk action use the same rule.
+  const now = Date.now();
+  for (const item of items) item.overviewGroup = overviewGroup(item, now);
+  return { items, limit: LIST_LIMIT, overview: summarizeOverview(items, now) };
 }
 
 /**

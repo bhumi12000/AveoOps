@@ -306,9 +306,12 @@ function LiveStatus({ status, simulation, receivedAt }) {
   const lastAt = status.lastSuccessAt ?? receivedAt;
   const last = lastAt ? formatTime(new Date(lastAt).toISOString()) : '–';
   if (status.failures > 0) {
+    // After a couple of failures, say why: a removed permission or a deleted
+    // work item will not fix itself, and "Retrying…" alone would hide that.
+    const reason = status.failures >= 2 && status.lastError ? ` (${status.lastError})` : '';
     return (
       <span className="live-status small text-danger" role="status">
-        Could not refresh; showing data from {last}. Retrying…
+        Could not refresh; showing data from {last}{reason}. Retrying…
       </span>
     );
   }
@@ -333,6 +336,8 @@ export default function TurnaroundDetail({ turnaroundKey, created, onBack }) {
   const [actionBusy, setActionBusy] = useState(false);
   // Start offsets, delay reasons and limits for the drawer (static; loaded once).
   const [actionOptions, setActionOptions] = useState(null);
+  // Why the options (delay reasons, limits) could not be loaded, if they could not.
+  const [optionsError, setOptionsError] = useState(null);
   const drawerRef = useRef(null);
 
   // Every request for the live view takes a number; an answer is shown only if
@@ -390,11 +395,22 @@ export default function TurnaroundDetail({ turnaroundKey, created, onBack }) {
     load();
   }, [load]);
 
-  useEffect(() => {
+  // The delay reasons come from the server (one list for the page, the panel
+  // and Rovo). Without them a delay cannot be reported, so a failure is shown
+  // in the drawer with a retry, rather than leaving an empty reason list.
+  const loadActionOptions = useCallback(() => {
+    setOptionsError(null);
     callResolver('getTaskActionOptions')
       .then(setActionOptions)
-      .catch(() => setActionOptions(null)); // the drawer falls back to built-in defaults
+      .catch((error) => {
+        setActionOptions(null);
+        setOptionsError(error?.message ?? 'The delay reasons could not be loaded.');
+      });
   }, []);
+
+  useEffect(() => {
+    loadActionOptions();
+  }, [loadActionOptions]);
 
   /** An action's response carries the refreshed view: show it straight away. */
   const onActionResult = useCallback(
@@ -519,14 +535,17 @@ export default function TurnaroundDetail({ turnaroundKey, created, onBack }) {
             </div>
           )}
 
-          {/* The map draws its own card, header and legend. */}
-          <DependencyMap
-            view={view}
-            simulatedAt={simulation?.simulatedAt ?? null}
-            clockOffsetMs={clockOffsetMs}
-            selectedKey={selectedKey}
-            onSelect={selectTask}
-          />
+          {/* The map draws its own card, header and legend. With no tasks there
+              is nothing to draw; the task card below explains why. */}
+          {view.tasks.length > 0 && (
+            <DependencyMap
+              view={view}
+              simulatedAt={simulation?.simulatedAt ?? null}
+              clockOffsetMs={clockOffsetMs}
+              selectedKey={selectedKey}
+              onSelect={selectTask}
+            />
+          )}
 
           {selectedTask && (
             <div ref={drawerRef}>
@@ -535,6 +554,8 @@ export default function TurnaroundDetail({ turnaroundKey, created, onBack }) {
                 tasks={view.tasks}
                 turnaroundKey={view.key}
                 options={actionOptions}
+                optionsError={optionsError}
+                onRetryOptions={loadActionOptions}
                 clockOffsetMs={clockOffsetMs}
                 readOnly={Boolean(simulation) || view.state === 'completed'}
                 onResult={onActionResult}
@@ -571,7 +592,14 @@ export default function TurnaroundDetail({ turnaroundKey, created, onBack }) {
                 completing tasks here records exact times.
               </p>
             )}
-            <TaskTable tasks={view.tasks} selectedKey={selectedKey} onSelect={selectTask} />
+            {view.tasks.length === 0 ? (
+              <p className="notice notice-warn">
+                AveoOps found no ground tasks for this turnaround in Jira. They may have been deleted, or you may not have permission to see
+                them. Open {view.key} in Jira to check.
+              </p>
+            ) : (
+              <TaskTable tasks={view.tasks} selectedKey={selectedKey} onSelect={selectTask} />
+            )}
           </section>
         </>
       )}

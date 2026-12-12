@@ -40,7 +40,7 @@ function useTicker(intervalMs = 15000) {
  *   onResult: (response: object) => void, onBusyChange: (busy: boolean) => void, onClose: () => void,
  * }} props
  */
-export default function TaskActionDrawer({ task, tasks, turnaroundKey, options, clockOffsetMs, readOnly, onResult, onBusyChange, onClose }) {
+export default function TaskActionDrawer({ task, tasks, turnaroundKey, options, optionsError, onRetryOptions, clockOffsetMs, readOnly, onResult, onBusyChange, onClose }) {
   useTicker();
   const serverNow = () => Date.now() + clockOffsetMs;
 
@@ -270,7 +270,16 @@ export default function TaskActionDrawer({ task, tasks, turnaroundKey, options, 
             </fieldset>
           )}
 
-          {canDelay && (
+          {canDelay && !options?.delayReasons && optionsError && (
+            <div className="notice notice-warn action-group" role="alert">
+              <p>Report delay is unavailable: the delay reasons could not be loaded ({optionsError}).</p>
+              <button type="button" className="secondary" onClick={onRetryOptions}>
+                Try again
+              </button>
+            </div>
+          )}
+
+          {canDelay && (options?.delayReasons || !optionsError) && (
             <form className="action-group" onSubmit={reportDelay} noValidate>
               <fieldset>
                 <legend>Report delay</legend>

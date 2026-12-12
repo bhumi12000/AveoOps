@@ -14,6 +14,7 @@ import React, { useEffect, useState } from 'react';
 import { invoke } from '@forge/bridge';
 import TurnaroundsPage from './turnarounds/TurnaroundsPage';
 import ReadinessPage from './readiness/ReadinessPage';
+import ErrorBoundary from './components/ErrorBoundary';
 
 const TABS = [
   { id: 'turnarounds', label: 'Turnarounds' },
@@ -46,9 +47,12 @@ function App() {
         ))}
       </nav>
 
-      {/* Both tabs stay mounted only while visible, so each fetches fresh data when opened. */}
-      {tab === 'turnarounds' && <TurnaroundsPage onOpenReadiness={() => setTab('readiness')} />}
-      {tab === 'readiness' && <ReadinessPage environment={environment} />}
+      {/* Both tabs stay mounted only while visible, so each fetches fresh data when opened.
+          The boundary is keyed by tab, so switching tabs also clears a caught error. */}
+      <ErrorBoundary key={tab}>
+        {tab === 'turnarounds' && <TurnaroundsPage onOpenReadiness={() => setTab('readiness')} />}
+        {tab === 'readiness' && <ReadinessPage environment={environment} />}
+      </ErrorBoundary>
     </main>
   );
 }

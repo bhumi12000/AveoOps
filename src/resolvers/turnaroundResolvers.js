@@ -22,9 +22,16 @@ function respond(fn) {
       return { ok: true, data: await fn(request) };
     } catch (error) {
       if (error.userFacing) return { ok: false, error: error.message, details: error.details ?? {} };
-      // Unexpected: log it (visible with `forge logs`) and still give the UI something readable.
-      console.error('Unexpected resolver error', error);
-      return { ok: false, error: `Unexpected error: ${error.message}`, details: {} };
+      // Unexpected: a bug, not something the user can fix. Log everything
+      // (visible with `forge logs`), but show a plain sentence: internal text
+      // such as "Cannot read properties of undefined" means nothing to a crew lead.
+      const reference = new Date().toISOString();
+      console.error(`Unexpected resolver error (reference ${reference})`, error);
+      return {
+        ok: false,
+        error: `Something went wrong in AveoOps. Try again; if it keeps happening, give your Jira admin this reference: ${reference}.`,
+        details: { unexpected: true, reference },
+      };
     }
   };
 }

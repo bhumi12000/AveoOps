@@ -19,7 +19,7 @@ import { createPollingScheduler } from './pollingScheduler';
  * @param {() => Promise<{ rev?: string|null }|void>} params.refresh Background reload; must not show a spinner.
  * @param {boolean} [params.completed] The turnaround is completed: slow mode.
  * @param {Record<string, boolean>} [params.pauses] Extra pause reasons, e.g. `{ whatIf: true, action: false }`.
- * @returns {{ status: { failures: number, lastSuccessAt: number|null, inFlight: boolean, paused: boolean },
+ * @returns {{ status: { failures: number, lastSuccessAt: number|null, lastError: string|null, inFlight: boolean, paused: boolean },
  *   markRefreshed: (info: { rev?: string|null }) => void, refreshNow: () => Promise<void> }}
  */
 export function usePolling({ enabled, checkRevision, refresh, completed = false, pauses = {} }) {
@@ -28,7 +28,7 @@ export function usePolling({ enabled, checkRevision, refresh, completed = false,
   checkRef.current = checkRevision;
   refreshRef.current = refresh;
 
-  const [status, setStatus] = useState({ failures: 0, lastSuccessAt: null, inFlight: false, paused: false });
+  const [status, setStatus] = useState({ failures: 0, lastSuccessAt: null, lastError: null, inFlight: false, paused: false });
   const schedulerRef = useRef(null);
   if (schedulerRef.current === null) {
     schedulerRef.current = createPollingScheduler({

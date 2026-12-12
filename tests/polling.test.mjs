@@ -132,9 +132,11 @@ test('errors back off and recover', async () => {
   assert.equal(await h.step(), POLLING_DEFAULTS.backoffMs[0]);
   assert.equal(await h.step(), POLLING_DEFAULTS.backoffMs[1]);
   assert.equal(h.scheduler.state().failures, 3);
+  assert.equal(h.scheduler.state().lastError, 'check failed', 'the reason is kept, so the page can show it');
   assert.equal(h.pending()[0].ms, POLLING_DEFAULTS.backoffMs[2]);
   await h.step();
   assert.equal(h.scheduler.state().failures, 0, 'a success resets the backoff');
+  assert.equal(h.scheduler.state().lastError, null, 'and clears the reason');
   assert.equal(h.pending()[0].ms, POLLING_DEFAULTS.checkMs);
 });
 

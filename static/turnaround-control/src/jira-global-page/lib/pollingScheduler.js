@@ -56,9 +56,12 @@ export function createPollingScheduler({
   let lastRev; // undefined = unknown, so the first check reloads
   let lastFullAt = Number.NEGATIVE_INFINITY;
   let lastSuccessAt = null;
+  // The message of the most recent failure, so the page can say WHY it is
+  // not updating (for example a permission removed), not just "retrying".
+  let lastError = null;
   const pauses = new Set();
 
-  const report = () => onStatus({ failures, lastSuccessAt, inFlight, paused: pauses.size > 0 });
+  const report = () => onStatus({ failures, lastSuccessAt, lastError, inFlight, paused: pauses.size > 0 });
 
   const cancel = () => {
     if (timer !== null) clearTimer(timer);
@@ -107,9 +110,11 @@ export function createPollingScheduler({
         else if (rev !== undefined) lastRev = rev;
       }
       failures = 0;
+      lastError = null;
       lastSuccessAt = now();
-    } catch {
+    } catch (error) {
       failures += 1;
+      lastError = typeof error?.message === 'string' && error.message !== '' ? error.message : null;
     } finally {
       inFlight = false;
       report();
@@ -170,6 +175,6 @@ export function createPollingScheduler({
       if (changed && running && pauses.size === 0 && !inFlight) schedule(nextDelay());
     },
     /** For tests and the status label. */
-    state: () => ({ running, inFlight, failures, paused: [...pauses], completed, lastRev, lastFullAt, lastSuccessAt, scheduled: timer !== null }),
+    state: () => ({ running, inFlight, failures, lastError, paused: [...pauses], completed, lastRev, lastFullAt, lastSuccessAt, scheduled: timer !== null }),
   };
 }

@@ -3,30 +3,25 @@
  *
  * Uses the cached forecast `listTurnarounds()` already carries (the same
  * data the AveoOps page's list shows), so this stays fast with many
- * turnarounds: no extra per-turnaround Jira read. `isActive` is the exact
- * function the automatic sweep uses to decide which turnarounds it still
- * watches, reused as is.
+ * turnarounds: no extra per-turnaround Jira read. Which turnarounds count as
+ * escalated or trending late is decided once, in src/turnaround/overview.js,
+ * the same rule the page's operations overview uses (Phase 5).
  */
 import { listTurnarounds } from '../turnaround/service';
-import { isActive } from '../escalation/sweep.js';
 import { flightLabel, formatDelay, formatUtc } from '../escalation/text.js';
 
 /** `listTurnarounds()` items carry `registration` flat; `flightLabel` wants `aircraft.registration`. */
 const label = (item) => flightLabel({ flightNumber: item.flightNumber, aircraft: { registration: item.registration }, key: item.key });
 
-/** Not escalated yet, but close enough to the 5-minute threshold to flag. */
-const TRENDING_LATE_MIN = 3;
-
 export async function handler() {
-  const { items } = await listTurnarounds();
-  const now = Date.now();
-  const active = items.filter((item) => isActive(item, now));
-
-  const escalated = active.filter((item) => item.escalation?.escalated);
-  const trending = active.filter((item) => !item.escalation?.escalated && Number.isFinite(item.forecast?.delayMin) && item.forecast.delayMin >= TRENDING_LATE_MIN);
+  // listTurnarounds() has already grouped every item with the same rule the
+  // page's overview uses (src/turnaround/overview.js).
+  const { items, overview } = await listTurnarounds();
+  const escalated = items.filter((item) => item.overviewGroup === 'escalated');
+  const trending = items.filter((item) => item.overviewGroup === 'trendingLate');
 
   if (escalated.length === 0 && trending.length === 0) {
-    return `Nothing at risk right now, out of ${active.length} active turnaround${active.length === 1 ? '' : 's'}.`;
+    return `Nothing at risk right now, out of ${overview.active} active turnaround${overview.active === 1 ? '' : 's'}.`;
   }
 
   const lines = [];

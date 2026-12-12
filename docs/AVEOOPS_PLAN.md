@@ -304,17 +304,17 @@ Aggregator sites list $1,500 bonus prizes in several areas, including Rovo agent
 
 ## F. Final demonstration
 
-The demo follows one flight through one disrupted turnaround in under 5 minutes: AI 504, an A320 registered VT-ABC, scheduled 40 minutes on stand 12 (illustrative names and times).
+The demo follows one flight through one disrupted turnaround in about 5 minutes: AI504, an A320 registered VT-ABC, scheduled 40 minutes on stand 12, alongside three supporting flights.
 
-### Scenario
+**Rewritten in Phase 5 (decision P2) to show only what AveoOps does.** The original script had the agent run cleaning in parallel with catering and change the plan; the agent can explain, simulate, list and refuse a duplicate escalation, but it does not change the plan. The full scene-by-scene script, with the setup timeline that puts every flight in the right state, is in [PHASE5_DEMO_RUNBOOK.md](PHASE5_DEMO_RUNBOOK.md), section 4. In short:
 
-1. **The problem (0:00 to 0:30).** A coordinator on a radio, five teams, one departure slot. One sentence on reactionary delay cost.
-2. **Create the turnaround (0:30 to 1:00).** The duty manager picks VT-ABC from Assets; AveoOps reads its aircraft type and generates 12 linked tasks in Jira. Show the work items in a normal Jira list to prove they are real.
-3. **Normal flow (1:00 to 1:45).** On a phone-sized task panel, the baggage team starts unloading and deboarding completes. The map turns tasks green and the predicted off-block time stays on schedule.
-4. **The disruption (1:45 to 2:30).** Catering reports a 12-minute delay (truck at another stand). The map redraws: cleaning and boarding shift right, the critical path moves to catering, predicted off-block is now 9 minutes late. An escalation appears in Jira, assigned to the duty manager, without anyone creating it.
-5. **Investigate with Rovo (2:30 to 3:30).** The manager asks the Ramp Controller agent: "Why will AI 504 leave late, and what can we do?" The agent names catering as the cause, shows the chain to boarding, and runs a what-if: start cleaning in parallel with catering in the rear galley. Predicted delay drops to 4 minutes.
-6. **Act (3:30 to 4:15).** The manager accepts; the agent updates the plan and notes the decision on the escalation. The map reflects the new forecast.
-7. **Close (4:15 to 5:00).** Today's overview across stands, a 15-second architecture slide (Forge, Jira, Assets, Rovo, no external services, Runs on Atlassian), and the target users.
+1. **The problem.** A coordinator on a radio, five teams, one departure slot.
+2. **Real Jira data.** AI504's 12 tasks and Blocks links in a normal Jira view.
+3. **Normal flow.** The ramp-team panel and the map: on time.
+4. **The disruption.** Catering reports a 12-minute delay. The forecast goes to about +11, the critical path moves to Catering, and a Delay Escalation appears, linked and assigned, with nobody creating it.
+5. **Rovo.** "Why is AI504 running late?", "What if Catering slips another 10 minutes?", "Which departures are at risk?", "Create an escalation for AI504" (already open: no duplicate).
+6. **The whole operation.** The overview strip: escalated, trending late, on time; click to filter.
+7. **Close.** Architecture slide and target users.
 
 ### What must be real on screen
 

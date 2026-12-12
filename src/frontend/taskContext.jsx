@@ -24,6 +24,7 @@ import ForgeReconciler, {
   Box,
   Button,
   ButtonGroup,
+  ErrorMessage,
   Heading,
   Inline,
   Label,
@@ -139,7 +140,9 @@ function TaskPanel() {
     try {
       apply(await callResolver('getTaskContext', { taskKey }));
     } catch (caught) {
-      setState({ status: 'done', data: null, error: caught.message });
+      // Keep what was already shown: one failed refresh (after an action, or
+      // the Refresh button) must not hide the task or the result just shown.
+      setState((current) => ({ status: 'done', data: current.data, error: caught.message }));
     }
   }, [taskKey, apply]);
 
@@ -183,9 +186,12 @@ function TaskPanel() {
     }
   }
 
-  if (!taskKey) return <Spinner label="Loading" />;
+  // The product context arrives asynchronously; once it has, a missing key
+  // means this panel was opened somewhere it cannot work (never spin for ever).
+  if (!context) return <Spinner label="Loading" />;
+  if (!taskKey) return <Text>Open this panel from a Turnaround Task work item to see its actions.</Text>;
   if (state.status === 'loading' && !state.data) return <Spinner label="Reading the task from Jira" />;
-  if (state.error) {
+  if (state.error && !state.data) {
     return (
       <Stack space="space.100">
         <SectionMessage appearance="error">
@@ -238,6 +244,12 @@ function TaskPanel() {
 
   return (
     <Stack space="space.200">
+      {state.error && (
+        <SectionMessage appearance="warning">
+          <Text>{`Could not refresh this task (${state.error}). Showing what was read earlier.`}</Text>
+          <Button onClick={load}>Try again</Button>
+        </SectionMessage>
+      )}
       {/* Where this task sits. */}
       <Stack space="space.050">
         <Inline space="space.100" alignBlock="center">
@@ -377,7 +389,7 @@ function TaskPanel() {
               placeholder="Choose a reason"
               isDisabled={busy !== null}
             />
-            {fieldErrors.reasonCode && <Text>{fieldErrors.reasonCode}</Text>}
+            {fieldErrors.reasonCode && <ErrorMessage>{fieldErrors.reasonCode}</ErrorMessage>}
           </Stack>
           <Stack space="space.050">
             <Label labelFor="aveoops-delay-minutes">
@@ -390,7 +402,7 @@ function TaskPanel() {
               onChange={(event) => setDelay({ ...delay, minutes: event.target.value })}
               isDisabled={busy !== null}
             />
-            {fieldErrors.minutes && <Text>{fieldErrors.minutes}</Text>}
+            {fieldErrors.minutes && <ErrorMessage>{fieldErrors.minutes}</ErrorMessage>}
           </Stack>
           <Stack space="space.050">
             <Label labelFor="aveoops-delay-note">Note {delay.reason?.value === 'OTHER' ? '(required)' : '(optional)'}</Label>
@@ -401,7 +413,7 @@ function TaskPanel() {
               onChange={(event) => setDelay({ ...delay, note: event.target.value })}
               isDisabled={busy !== null}
             />
-            {fieldErrors.note && <Text>{fieldErrors.note}</Text>}
+            {fieldErrors.note && <ErrorMessage>{fieldErrors.note}</ErrorMessage>}
           </Stack>
           <Text>A comment is added to this work item.</Text>
           <Box>

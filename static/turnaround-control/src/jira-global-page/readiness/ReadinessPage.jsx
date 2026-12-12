@@ -121,16 +121,28 @@ function CheckSection({ title, description, resolverName, runToken }) {
 function BackgroundSection() {
   const [markers, setMarkers] = useState(null);
   const [queueState, setQueueState] = useState({ status: 'idle', message: '' });
+  // Why the markers could not be read. Without it, a failed read left every
+  // row saying "Not yet", which looks like a real (and alarming) result.
+  const [markersError, setMarkersError] = useState(null);
 
   const refresh = useCallback(async () => {
-    const latest = await invoke('getMarkers');
-    setMarkers(latest);
-    return latest;
+    try {
+      const latest = await invoke('getMarkers');
+      setMarkers(latest);
+      setMarkersError(null);
+      return latest;
+    } catch (error) {
+      setMarkersError(error?.message ?? String(error));
+      throw error; // sendTestEvent reports it in its own message
+    }
   }, []);
 
+  // The error is shown from markersError; nothing else to do with it here.
+  const refreshQuietly = useCallback(() => refresh().catch(() => {}), [refresh]);
+
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    refreshQuietly();
+  }, [refreshQuietly]);
 
   /**
    * Pushes a queue event, then polls until the consumer's marker shows a run
@@ -174,11 +186,17 @@ function BackgroundSection() {
           <button type="button" onClick={sendTestEvent} disabled={queueState.status === 'pending'}>
             Send test event
           </button>
-          <button type="button" className="secondary" onClick={refresh}>
+          <button type="button" className="secondary" onClick={refreshQuietly}>
             Refresh
           </button>
         </div>
       </header>
+
+      {markersError && (
+        <p className="notice notice-fail" role="alert">
+          Could not read the background-function records ({markersError}). The statuses below may be out of date.
+        </p>
+      )}
 
       {queueState.message && (
         <p>

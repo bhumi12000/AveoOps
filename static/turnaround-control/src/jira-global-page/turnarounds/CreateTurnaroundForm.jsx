@@ -139,6 +139,12 @@ export default function CreateTurnaroundForm({ onCancel, onCreated }) {
         {aircraftState.status === 'done' && !aircraftState.error && aircraftState.aircraft.length === 0 && (
           <p className="notice notice-info">No aircraft found. Add Aircraft objects to the AveoOps Airport schema in Assets.</p>
         )}
+        {aircraftState.truncated && (
+          <p className="notice notice-info">
+            Only the first {aircraftState.aircraft.length} aircraft are listed. If yours is missing, ask an admin to narrow the Aircraft
+            objects in Assets.
+          </p>
+        )}
         {!aircraftState.schemaFound && (
           <p className="notice notice-info">The AveoOps Airport schema was not found, so aircraft from every schema are listed.</p>
         )}
