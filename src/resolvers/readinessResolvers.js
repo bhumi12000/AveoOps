@@ -13,6 +13,7 @@ import { Queue } from '@forge/events';
 import { runJiraCheck } from '../checks/jiraCheck';
 import { runAssetsCheck } from '../checks/assetsCheck';
 import { runStorageCheck } from '../checks/storageCheck';
+import { runTeamworkGraphCheck } from '../checks/teamworkGraphCheck';
 import { readAllMarkers } from '../lib/markers';
 import { READINESS_QUEUE_KEY } from '../config';
 
@@ -42,6 +43,9 @@ export function registerReadinessResolvers(resolver) {
 
   /** Forge Key-Value Storage round trip. */
   resolver.define('checkStorage', () => runStorageCheck());
+
+  /** Teamwork Graph: the current user's teams, teammates and their open work. */
+  resolver.define('checkTeamworkGraph', ({ context }) => runTeamworkGraphCheck(context.accountId));
 
   /**
    * Pushes one event onto the readiness queue.

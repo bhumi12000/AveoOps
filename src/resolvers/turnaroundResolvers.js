@@ -10,6 +10,8 @@ import { createTurnaround, getSetup, getTurnaround, getTurnaroundRevision, getTu
 import { completeTask, getTaskActionOptions, getTaskContext, reportDelay, startTask } from '../turnaround/taskActions';
 import { listAircraft } from '../turnaround/assetsAircraft';
 import { selectTemplate } from '../turnaround/template';
+import { getHelpTeamOptions, setHelpTeam, whoCanHelp } from '../help/whoCanHelp';
+import { explainNoHelpers } from '../help/helpText.js';
 
 /**
  * Wraps a resolver function in the `{ ok, data | error }` envelope.
@@ -110,6 +112,23 @@ export function registerTurnaroundResolvers(resolver) {
    * storage only (no Jira call), so open pages can ask every few seconds.
    */
   resolver.define('getTurnaroundRevision', respond(async ({ payload }) => ({ rev: await getTurnaroundRevision(payload?.key) })));
+
+  // --- Bonus feature: "Who can help?" (Teamwork Graph) --------------------------------------
+
+  /** Payload: { key }. `message` is set when there is nobody to suggest, and says why. */
+  resolver.define(
+    'whoCanHelp',
+    respond(async ({ payload }) => {
+      const answer = await whoCanHelp(payload?.key);
+      return { ...answer, message: explainNoHelpers(answer) };
+    }),
+  );
+
+  /** The teams a TURN project admin can choose from. */
+  resolver.define('getHelpTeamOptions', respond(({ context }) => getHelpTeamOptions(context.accountId)));
+
+  /** Payload: { teamId }. TURN project admins only; checked on the server. */
+  resolver.define('setHelpTeam', respond(({ payload, context }) => setHelpTeam(payload?.teamId, context.accountId)));
 
   /** The ramp-team panel on a Jira work item. Payload: { taskKey }. */
   // The panel passes the key; the module context (context.extension.issue) is the fallback.

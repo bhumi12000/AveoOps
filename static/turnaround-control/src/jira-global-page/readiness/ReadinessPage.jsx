@@ -4,9 +4,10 @@
  * This page is a diagnostic tool, not a product feature. It calls the backend
  * resolvers in src/resolvers/readinessResolvers.js and shows, for each platform
  * integration AveoOps depends on, whether it works on this Jira site:
- *   Jira, Jira Assets, Forge storage, async events (queue), triggers and Rovo.
+ *   Jira, Jira Assets, Forge storage, Teamwork Graph, async events (queue),
+ *   triggers and Rovo.
  *
- * Checks that the page can run directly (Jira, Assets, storage) return their
+ * Checks that the page can run directly (all but the last three) return their
  * results immediately. Background functions (queue consumer, triggers, Rovo
  * action) leave "markers" in storage, which the page reads back.
  */
@@ -284,6 +285,12 @@ export default function ReadinessPage({ environment }) {
         title="Forge storage"
         description="Key-Value Storage write, read and delete."
         resolverName="checkStorage"
+        runToken={runToken}
+      />
+      <CheckSection
+        title="Teamwork Graph"
+        description="Your Atlassian teams, your teammates and how much open work they have, as you. Needs organization admin approval."
+        resolverName="checkTeamworkGraph"
         runToken={runToken}
       />
       <BackgroundSection />

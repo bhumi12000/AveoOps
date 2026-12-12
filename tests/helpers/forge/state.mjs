@@ -12,6 +12,8 @@
 export const forge = {
   /** Answers one product REST call: ({ identity, method, path, body }) => { status, body }. */
   jira: null,
+  /** Answers one Teamwork Graph query: ({ query, variables }) => { status, body }. */
+  teamworkGraph: null,
   /** Forge KVS: key -> { value, expiresAt|null }. */
   kv: new Map(),
   /** Every KVS write (set/delete), in order: { op, key }. */
@@ -27,6 +29,7 @@ export const forge = {
 /** Clears everything (call before each test). */
 export function resetForge() {
   forge.jira = null;
+  forge.teamworkGraph = null;
   forge.kv.clear();
   forge.kvWrites.length = 0;
   forge.queue.length = 0;

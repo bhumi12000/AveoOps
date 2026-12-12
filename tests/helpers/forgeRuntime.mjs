@@ -19,5 +19,8 @@ export const app = {
   rovoExplainDelay: await import('../../src/handlers/rovoExplainDelay.js'),
   rovoWhatIf: await import('../../src/handlers/rovoWhatIf.js'),
   rovoAtRisk: await import('../../src/handlers/rovoAtRisk.js'),
+  // Bonus feature: "Who can help?".
+  help: await import('../../src/help/whoCanHelp.js'),
+  rovoWhoCanHelp: await import('../../src/handlers/rovoWhoCanHelp.js'),
   rovoCreateEscalation: await import('../../src/handlers/rovoCreateEscalation.js'),
 };

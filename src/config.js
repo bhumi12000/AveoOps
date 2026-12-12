@@ -126,6 +126,9 @@ export const ESCALATION_KEY_PREFIXES = {
   config: 'cfg:escalation',
 };
 
+/** Forge KVS key of the team "Who can help?" looks in: { id, name }. Chosen by a TURN project admin. */
+export const HELP_TEAM_KEY = 'cfg:help-team';
+
 /**
  * Forge Key-Value Storage keys where background functions leave "I ran" markers.
  * Background functions (triggers, queue consumers, Rovo actions) cannot reply to

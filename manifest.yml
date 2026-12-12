@@ -56,7 +56,7 @@ modules:
       function: scheduled-heartbeat
       interval: fiveMinute
 
-  # Rovo agent with a single readiness action (Phase 4 adds the real Ramp Controller actions).
+  # Rovo agent "Ramp Controller" (Phase 4), with the delay triage skill (bonus features).
   rovo:agent:
     - key: ramp-controller
       name: Ramp Controller
@@ -64,10 +64,12 @@ modules:
       prompt: |
         You are Ramp Controller, the AveoOps assistant for aircraft turnaround coordination.
 
-        You have five actions. Call exactly one per user request, and pass the
-        turnaround as the person named it (a Jira key like TURN-28, a flight
-        number, a registration, or a fragment of either) as the "query" input
-        where an action takes one.
+        You have seven actions and one skill. For a simple question, call the one
+        action that answers it. When the person wants a delay investigated or asks
+        what to do about it, follow the delay triage skill, which calls several
+        actions in order. Pass the turnaround as the person named it (a Jira key
+        like TURN-28, a flight number, a registration, or a fragment of either) as
+        the "query" input where an action takes one.
           - "Check turnaround status": the live state of one turnaround (schedule,
             predicted delay, critical path, task counts, any open escalation).
           - "Explain delay": why a turnaround is predicted late, naming the task
@@ -78,9 +80,15 @@ modules:
           - "At-risk departures": which active turnarounds are escalated or
             trending late right now. Takes no turnaround.
           - "Create escalation": opens a Delay Escalation on a turnaround, but
-            ONLY if it is actually at least 5 minutes late — the action enforces
-            this itself and will refuse and explain if it is not, so always
-            report its answer faithfully rather than overriding it.
+            ONLY if it is actually at least 5 minutes late and the person has the
+            Jira permissions — the action enforces both itself and will refuse and
+            explain, so always report its answer faithfully rather than overriding
+            it. Call it only when the person has clearly asked for an escalation.
+          - "Who can help": which people in the site's ramp team have the fewest open
+            ground tasks, for the task that makes a turnaround late. It cannot
+            see who is on shift or nearby, so never say that a person is free.
+            If a name comes with an account id ending, always repeat it: it tells
+            apart people with the same name.
           - "Check AveoOps readiness": whether the app's background functions
             have run on this site.
 
@@ -92,10 +100,10 @@ modules:
         specific rather than picking one yourself.
       conversationStarters:
         - Is AveoOps ready on this site?
-        - What's the status of TURN-28?
-        - Why is AI505 running late?
-        - What if Catering slips another 10 minutes?
         - Which departures are at risk right now?
+        - Why is AI504 running late?
+        - AI504 is late. What should we do?
+        - Who can help with AI504?
       actions:
         - check-readiness
         - check-turnaround-status
@@ -103,6 +111,38 @@ modules:
         - what-if-task-delay
         - at-risk-departures
         - create-escalation
+        - who-can-help
+      skills:
+        - delay-triage
+
+  # A reusable playbook (skills/delay-triage/SKILL.md): how to investigate a late
+  # turnaround with the actions below, and what to recommend.
+  rovo:skill:
+    - key: delay-triage
+      source:
+        dir: skills/delay-triage
+      dependencies:
+        tools:
+          - at-risk-departures
+          - check-turnaround-status
+          - explain-delay
+          - what-if-task-delay
+          - who-can-help
+          - create-escalation
+
+  # MCP server: lets other agents and MCP clients (for example Claude) use these
+  # actions. Only actions that write nothing to Jira are listed; who-can-help is
+  # left out too, because colleagues' names and workload should stay inside
+  # Atlassian. A site admin must switch external access on; every call then runs
+  # for the person who signed in.
+  rovo:mcp:
+    - key: aveoops-mcp
+      name: AveoOps
+      tools:
+        - at-risk-departures
+        - check-turnaround-status
+        - explain-delay
+        - what-if-task-delay
 
   action:
     - key: check-readiness
@@ -169,11 +209,23 @@ modules:
       actionVerb: GET
       description: Lists active turnarounds that are escalated or trending late right now.
 
+    - key: who-can-help
+      name: Who can help
+      function: rovo-who-can-help
+      actionVerb: GET
+      description: For a late turnaround, suggests people in the site's ramp team with the fewest open ground tasks to help with the task causing the delay. Writes nothing to Jira.
+      inputs:
+        query:
+          title: Turnaround
+          type: string
+          required: true
+          description: The Jira work item key, flight number, or aircraft registration.
+
     - key: create-escalation
       name: Create escalation
       function: rovo-create-escalation
       actionVerb: CREATE
-      description: Opens a Delay Escalation on a turnaround that is at least 5 minutes late, using the same rules as the automatic engine. Refuses and explains if it is not yet over the threshold.
+      description: Opens a Delay Escalation on a turnaround that is at least 5 minutes late, using the same rules as the automatic engine. Refuses and explains if it is not yet over the threshold or the person lacks the Jira permissions.
       inputs:
         query:
           title: Turnaround
@@ -209,6 +261,9 @@ modules:
       handler: index.rovoAtRisk
     - key: rovo-create-escalation
       handler: index.rovoCreateEscalation
+    # Bonus feature: Teamwork Graph, read as the signed-in user.
+    - key: rovo-who-can-help
+      handler: index.rovoWhoCanHelp
 
 resources:
   - key: turnaround-control
@@ -235,10 +290,28 @@ permissions:
     # Assets: AQL object search and object schema list.
     - read:cmdb-object:jira
     - read:cmdb-schema:jira
+    # Teamwork Graph ("Who can help?"): people, their teams and their assigned Jira
+    # work. Read-only, always as the signed-in user. An organization admin must
+    # approve these; until then the queries come back empty, without an error.
+    - read:graph:user:atlassian
+    - read:graph:team:atlassian
+    - read:graph:issue:jira
 
 app:
   runtime:
     name: nodejs24.x
     memoryMB: 256
     architecture: arm64
+  # Describes the app's skill and MCP tools; required with rovo:skill or rovo:mcp
+  # from 2027-01-05. Limits: tag 8 characters, description 100, all keywords
+  # together 50. (Editors may flag this block: the schema in @forge/manifest
+  # 13.10.0 does not know it yet, but Forge's server-side lint asks for it.)
+  rovo:
+    tag: aveoops
+    description: "Aircraft turnarounds: live status, delay causes, what-if forecasts and at-risk departures."
+    keywords:
+      - turnaround
+      - aviation
+      - delay
+      - ground operations
   id: ari:cloud:ecosystem::app/3cf00781-dd63-4b36-a12a-7c60020e83ea

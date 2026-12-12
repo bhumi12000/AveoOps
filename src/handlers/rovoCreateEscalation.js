@@ -14,13 +14,20 @@
  * R1: if the turnaround is not actually over the 5-minute threshold, the
  * engine opens nothing (the same rules the automatic sweep and trigger use),
  * and this action explains why instead.
+ *
+ * Because the engine writes as the app, Jira would not check the person who
+ * asked. So this handler does, before anything is written: they need the same
+ * Jira permissions the escalation uses (src/rovo/escalationPermissions.js).
  */
+import { route } from '@forge/api';
 import { kvs } from '@forge/kvs';
 import { resolveTurnaroundOrMessage } from '../rovo/resolveTurnaround';
 import { escalationCause } from '../escalation/rules.js';
 import { evaluateTurnaround, stateKey } from '../escalation/evaluate.js';
 import { createEvaluatePorts } from '../lib/escalationPorts';
 import { getTurnaround } from '../turnaround/service';
+import { jiraRequest } from '../turnaround/jiraClient';
+import { ESCALATION_PERMISSION_KEYS, missingEscalationPermissions } from '../rovo/escalationPermissions.js';
 import { flightLabel, formatDelay, describeCause } from '../escalation/text.js';
 
 export async function handler(payload) {
@@ -30,6 +37,17 @@ export async function handler(payload) {
   const resolved = await resolveTurnaroundOrMessage(query);
   if ('message' in resolved) return resolved.message;
   const turnaroundKey = resolved.item.key;
+
+  // Runs as the signed-in user. If this request fails it throws, so the action
+  // stops here: no answer about permissions means no write.
+  const myPermissions = await jiraRequest({
+    label: 'Check your Jira permissions',
+    path: route`/rest/api/3/mypermissions?issueKey=${turnaroundKey}&permissions=${ESCALATION_PERMISSION_KEYS}`,
+  });
+  const missing = missingEscalationPermissions(myPermissions);
+  if (missing.length > 0) {
+    return `You do not have permission to create an escalation on ${turnaroundKey}. Missing in Jira: ${missing.join(', ')}. Nothing was created.`;
+  }
 
   const before = await kvs.get(stateKey(turnaroundKey));
   const result = await evaluateTurnaround({ turnaroundKey, source: 'rovo', ports: await createEvaluatePorts() });

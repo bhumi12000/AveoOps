@@ -615,6 +615,8 @@ export function buildTurnaroundView({ key, parentIssue, data, taskIssues, now, o
         note: delay.note ?? null,
         reportedAt: delay.reportedAt,
         reportedByName: delay.reportedByName ?? null,
+        // Account id: "Who can help?" does not suggest the person who reported the delay.
+        reportedBy: delay.reportedBy ?? null,
         expectedAt: delay.expectedAt,
       },
       // Every delay report on the task, newest first.

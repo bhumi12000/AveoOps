@@ -30,6 +30,7 @@ import { callResolver } from '../lib/api';
 import { usePolling } from '../lib/usePolling';
 import DependencyMap from './map/DependencyMap';
 import TaskActionDrawer from './TaskActionDrawer';
+import WhoCanHelpCard from './WhoCanHelpCard';
 import {
   formatTime,
   formatDateTime,
@@ -563,6 +564,11 @@ export default function TurnaroundDetail({ turnaroundKey, created, onBack }) {
                 onClose={() => setSelectedKey(null)}
               />
             </div>
+          )}
+
+          {/* Only for a live, late turnaround: a what-if delay needs no helpers. */}
+          {!simulation && view.state !== 'completed' && view.forecast?.delayMin >= 1 && (
+            <WhoCanHelpCard turnaroundKey={view.key} onOpenTask={openInJira} />
           )}
 
           <WhatIfCard active={Boolean(simulation)} running={whatIf.running} error={whatIf.error} onRun={runWhatIf} onClear={clearWhatIf} />

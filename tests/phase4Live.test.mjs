@@ -237,6 +237,37 @@ test('create-escalation: at or over the threshold, creates exactly like the auto
   assert.equal(site.jira.issue(TURNAROUND).flagged, true);
 });
 
+test('create-escalation: refuses a person without the Jira permissions, though the app could write, and writes nothing', async (t) => {
+  for (const denied of ['CREATE_ISSUES', 'LINK_ISSUES', 'ADD_COMMENTS', 'EDIT_ISSUES']) {
+    await t.test(denied, async (t) => {
+      const site = newSite(t);
+      await onTimeToTen(site);
+      await site.reportDelay('CAT', 12); // +9: late enough, so only the permission can stop it
+      site.jira.options.deniedPermissions.add(denied);
+      const before = site.mark();
+
+      const answer = await app.rovoCreateEscalation.handler({ query: 'TURN-28' });
+      assert.match(answer, /do not have permission/i);
+      assert.match(answer, /Nothing was created/i);
+      assert.equal(site.jira.escalations().length, 0);
+      assert.deepEqual(site.appWrites(before.requests), []);
+      const checks = forge.requests.filter((request) => request.path.includes('mypermissions'));
+      assert.equal(checks.at(-1).identity, 'user', "the person's permissions, not the app's");
+    });
+  }
+});
+
+test('create-escalation: if the permission check itself fails, nothing is written', async (t) => {
+  const site = newSite(t);
+  await onTimeToTen(site);
+  await site.reportDelay('CAT', 12); // +9
+  site.jira.faults.push({ match: ({ path }) => path.endsWith('/mypermissions'), status: 500, times: 1 });
+  const before = site.mark();
+  await assert.rejects(app.rovoCreateEscalation.handler({ query: 'TURN-28' }), /Check your Jira permissions failed/);
+  assert.equal(site.jira.escalations().length, 0);
+  assert.deepEqual(site.appWrites(before.requests), []);
+});
+
 test('create-escalation: called again on an already-open escalation reports it and creates nothing new', async (t) => {
   const site = newSite(t);
   await firstEscalation(site); // TURN-41 already open

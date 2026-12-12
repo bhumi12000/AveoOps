@@ -17,3 +17,5 @@ export { handler as rovoExplainDelay } from './handlers/rovoExplainDelay';
 export { handler as rovoWhatIf } from './handlers/rovoWhatIf';
 export { handler as rovoAtRisk } from './handlers/rovoAtRisk';
 export { handler as rovoCreateEscalation } from './handlers/rovoCreateEscalation';
+// Bonus feature: "Who can help?" (docs/BONUS_TEAMWORK_GRAPH.md).
+export { handler as rovoWhoCanHelp } from './handlers/rovoWhoCanHelp';

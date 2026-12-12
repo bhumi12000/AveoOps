@@ -73,6 +73,10 @@ export class FakeJira {
       /** B8: does an edit with `properties` save them? (false = Jira ignores them) */
       editAppliesProperties: true,
       canDeleteComments: true,
+      /** Who may be assigned a TURN work item (GET /user/assignable/search). */
+      assignableUsers: [],
+      /** Permission keys the signed-in user lacks (GET /mypermissions answers false). */
+      deniedPermissions: new Set(),
       /** Account ids that cannot be assigned (create answers 400 on assignee). */
       unassignable: new Set(),
       /** Fields not on the create screen (create answers 400 naming them). */
@@ -208,9 +212,11 @@ export class FakeJira {
         return reply(200, { accountId: actor, displayName: actor === APP ? 'AveoOps' : 'Crew Lead' });
       case 'GET mypermissions': {
         const permissions = {};
-        for (const name of list('permissions')) permissions[name] = { key: name, havePermission: true };
+        for (const name of list('permissions')) permissions[name] = { key: name, havePermission: !this.options.deniedPermissions.has(name) };
         return reply(200, { permissions });
       }
+      case 'GET user/:id/search': // user/assignable/search
+        return reply(200, clone(this.options.assignableUsers));
       case 'POST search/:id':
         return this.search(body);
       case 'POST issue':

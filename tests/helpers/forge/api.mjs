@@ -48,7 +48,16 @@ function requester(identity) {
 
 const api = {
   asApp: () => requester('app'),
-  asUser: () => requester('user'),
+  // As in the real SDK, the Teamwork Graph exists for a user only, not for the app.
+  asUser: () => ({
+    ...requester('user'),
+    async requestTeamworkGraph(query, variables) {
+      if (!forge.teamworkGraph) throw new Error('No fake Teamwork Graph installed');
+      const { status, body } = await forge.teamworkGraph({ query, variables });
+      const text = typeof body === 'string' ? body : JSON.stringify(body);
+      return { ok: status >= 200 && status < 300, status, text: async () => text, json: async () => JSON.parse(text) };
+    },
+  }),
 };
 
 export default api;
